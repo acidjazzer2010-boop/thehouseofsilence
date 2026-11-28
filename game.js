@@ -1161,9 +1161,10 @@ const roomTickFlags = {};
 
 const roomDarkAnchors = {};
 
+// Ищем 2 самых тёмных участка на самой картинке локации (проёмы, тёмные углы комнат, ниши)
 function detectDarkSpotsForImageSource(img, roomIdx) {
   try {
-    const gw = 32, gh = 18;
+    const gw = 40, gh = 22;
     const c = document.createElement("canvas");
     c.width = gw;
     c.height = gh;
@@ -1171,7 +1172,6 @@ function detectDarkSpotsForImageSource(img, roomIdx) {
     g.drawImage(img, 0, 0, gw, gh);
     const data = g.getImageData(0, 0, gw, gh).data;
 
-    // Вычисляем карту яркости (0..1)
     const luma = new Float32Array(gw * gh);
     for (let i = 0; i < gw * gh; i++) {
       const r = data[i * 4] / 255;
@@ -1180,53 +1180,50 @@ function detectDarkSpotsForImageSource(img, roomIdx) {
       luma[i] = 0.2126 * r + 0.7152 * gr + 0.0722 * b;
     }
 
-    // Сглаживаем (окно 3x3) с лёгким приоритетом периферии/углов, чтобы находить реальные тёмные ниши и углы
+    // Оцениваем среднюю темноту области 5x5 (чтобы находить именно крупные тёмные зоны картинки, а не мелкие тени)
+    // Исключаем самые края рамки (отступ 2 ячейки), чтобы очаг был внутри интерьера комнаты
     const candidates = [];
-    for (let y = 1; y < gh - 1; y++) {
-      for (let x = 1; x < gw - 1; x++) {
+    for (let y = 3; y < gh - 3; y++) {
+      for (let x = 3; x < gw - 3; x++) {
         let sum = 0;
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
+        let count = 0;
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
             sum += luma[(y + dy) * gw + (x + dx)];
+            count++;
           }
         }
-        const avgLuma = sum / 9.0;
+        const avgLuma = sum / count;
         const nx = (x + 0.5) / gw;
         const ny = (y + 0.5) / gh;
-        // Бонус за близость к углам и краям кадра, чтобы тени клубились в углах и тёмных зонах
-        const edgeDist = Math.hypot(nx - 0.5, ny - 0.5);
-        const darknessScore = (1.0 - avgLuma) + edgeDist * 0.22;
-        candidates.push({ nx, ny, avgLuma, darknessScore });
+        candidates.push({ nx, ny, avgLuma, darkness: 1.0 - avgLuma });
       }
     }
 
-    candidates.sort((a, b) => b.darknessScore - a.darknessScore);
+    candidates.sort((a, b) => a.avgLuma - b.avgLuma);
 
-    // Выбираем до 4 самых тёмных зон на расстоянии не ближе 0.34 друг от друга
+    // Берём максимум 2 самых тёмных места на расстоянии не ближе 0.36 друг от друга
     const chosen = [];
-    for (let i = 0; i < candidates.length && chosen.length < 4; i++) {
+    for (let i = 0; i < candidates.length && chosen.length < 2; i++) {
       const cand = candidates[i];
-      if (cand.avgLuma > 0.42 && chosen.length >= 2) continue;
-      const tooClose = chosen.some(ex => Math.hypot(ex.nx - cand.nx, ex.ny - cand.ny) < 0.34);
+      const tooClose = chosen.some(ex => Math.hypot(ex.nx - cand.nx, ex.ny - cand.ny) < 0.36);
       if (!tooClose) {
-        // Направление расползания щупалец: от тёмного очага в сторону центра комнаты
-        const vx = 0.5 - cand.nx;
-        const vy = 0.5 - cand.ny;
-        const len = Math.hypot(vx, vy) || 1;
         chosen.push({
           id: chosen.length,
           nx: cand.nx,
           ny: cand.ny,
-          dirX: Math.abs(vx / len) > 0.25 ? Math.sign(vx) : (cand.nx < 0.5 ? 1 : -1),
-          dirY: Math.abs(vy / len) > 0.25 ? Math.sign(vy) : (cand.ny < 0.5 ? 1 : -1),
-          darkness: Math.max(0.2, 1.0 - cand.avgLuma)
+          darkness: Math.max(0.25, cand.darkness)
         });
       }
     }
 
-    while (chosen.length < 4) {
-      const fb = CORNER_SHADOW_ANCHORS[chosen.length];
-      chosen.push({ ...fb, darkness: 0.75 });
+    // Запасные точки из конфигурации комнаты, если картинка однотонная
+    const roomCfg = ROOMS[roomIdx];
+    while (chosen.length < 2) {
+      const sp = (roomCfg && roomCfg.shadowSpots && roomCfg.shadowSpots[chosen.length])
+        ? roomCfg.shadowSpots[chosen.length]
+        : { x: chosen.length === 0 ? 0.32 : 0.68, y: 0.52 };
+      chosen.push({ id: chosen.length, nx: sp.x, ny: sp.y, darkness: 0.7 });
     }
 
     roomDarkAnchors[roomIdx] = chosen;
@@ -1238,20 +1235,18 @@ function detectDarkSpotsForImageSource(img, roomIdx) {
 
 function applyDarkAnchorsToCornerShadows(roomIdx) {
   if (!shadowEntity || !shadowEntity.userData || !Array.isArray(shadowEntity.userData.corners)) return;
+  const roomCfg = ROOMS[roomIdx];
   const detected = roomDarkAnchors[roomIdx];
   shadowEntity.userData.corners.forEach((c, idx) => {
-    if (idx < 4) {
-      const anc = CORNER_SHADOW_ANCHORS[idx];
-      c.anchor = anc;
-      c.uniforms.uDir.value.set(anc.dirX, anc.dirY);
-    } else {
-      const niche = (detected && detected[0]) ? detected[0] : { nx: 0.5, ny: 0.5, dirX: 0, dirY: 1 };
-      c.anchor = { id: 4, name: "DARK_NICHE", nx: niche.nx, ny: niche.ny, dirX: niche.dirX || 0, dirY: niche.dirY || 1, isViewportCorner: false };
-      c.uniforms.uDir.value.set(c.anchor.dirX, c.anchor.dirY);
-    }
+    const fallbackSpot = (roomCfg && roomCfg.shadowSpots && roomCfg.shadowSpots[idx])
+      ? roomCfg.shadowSpots[idx]
+      : { x: idx === 0 ? 0.35 : 0.65, y: 0.52 };
+    const spot = (detected && detected[idx])
+      ? detected[idx]
+      : { id: idx, nx: fallbackSpot.x, ny: fallbackSpot.y, darkness: 0.75 };
+    c.anchor = spot;
   });
 }
-
 
 /* ============================================================
    СИСТЕМА ГАЛЛЮЦИНАЦИЙ (ОКРОВАВЛЕННЫЙ МЕДВЕДЬ В КОМНАТАХ)
@@ -1938,40 +1933,31 @@ function tryAutoLoadImages() {
 }
 
 /* ============================================================
-   ЖИВЫЕ ТЕНИ В САМЫХ ТЁМНЫХ УГЛАХ ЛОКАЦИИ (CORNER SHADOW ENTITIES)
-   - В 4 тёмных углах комнаты (верхний левый, верхний правый, нижний левый, нижний правый)
-     без света фонаря начинают шевелиться и собираться из клубов дыма жуткие тени:
-     * сначала по углу ползут и сплетаются чёрные дымные щупальца и клубы;
-     * затем из угла вытягивается сгорбленная, дышащая тень с длинными пальцами и тусклыми глазами;
-     * чем дольше угол остаётся в темноте без фонаря, тем сильнее сущность разрастается
-       и нагнетает оторопь / панику (учащается пульс, сгущается туннельный мрак);
-     * как только игрок переводит луч фонаря на этот угол — тень с шёпотом/шорохом
-       разрывается на клубы дыма и втягивается обратно в щель угла.
+   СГУЩАЮЩАЯСЯ ТЬМА В САМЫХ ТЁМНЫХ МЕСТАХ ЛОКАЦИИ (2 ОЧАГА)
+   - Никаких щупалец и «осьминогов»: прямо в 2 самых тёмных участках
+     картинки (тёмные проёмы, углы за мебелью, провалы стен) в отсутствие
+     луча фонаря начинает сгущаться, дышать и медленно клубиться плотная тьма.
+   - В глубине сгустка едва уловимо шевелится неясный силуэт («что там?!»),
+     заставляя сердце биться чаще.
+   - При наведении фонаря сгусток тьмы плавно рассеивается в дымке.
 ============================================================ */
-const CORNER_SHADOW_ANCHORS = [
-  { id: 0, name: "TOP_LEFT",     vx: -0.44, vy:  0.42, dirX:  1, dirY:  1, isViewportCorner: true },
-  { id: 1, name: "TOP_RIGHT",    vx:  0.44, vy:  0.42, dirX: -1, dirY:  1, isViewportCorner: true },
-  { id: 2, name: "BOTTOM_LEFT",  vx: -0.44, vy: -0.40, dirX:  1, dirY: -1, isViewportCorner: true },
-  { id: 3, name: "BOTTOM_RIGHT", vx:  0.44, vy: -0.40, dirX: -1, dirY: -1, isViewportCorner: true },
-  { id: 4, name: "DARK_NICHE",   nx:  0.50, ny:  0.50, dirX:  0, dirY:  1, isViewportCorner: false }
+const DARK_POCKET_DEFAULTS = [
+  { id: 0, nx: 0.35, ny: 0.50, darkness: 0.8 },
+  { id: 1, nx: 0.68, ny: 0.52, darkness: 0.75 }
 ];
 
-// Мировые 3D-позиции тёмных углов и дверного проёма для 360°-сектора (Сектор 10)
+// Мировые координаты 2 самых тёмных проёмов/углов для 360°-сектора (Сектор 10)
 const SECTOR10_WORLD_SHADOWS = [
-  { id: 0, lon: 146, lat:  4,  dirX:  0, dirY:  1, scale: 1.55 }, // центральный тёмный проём
-  { id: 1, lon: 112, lat:  16, dirX:  1, dirY:  1, scale: 1.35 }, // левый верхний угол стены
-  { id: 2, lon: 180, lat:  16, dirX: -1, dirY:  1, scale: 1.35 }, // правый верхний угол стены
-  { id: 3, lon: 114, lat: -14, dirX:  1, dirY: -1, scale: 1.35 }, // левый нижний угол
-  { id: 4, lon: 178, lat: -14, dirX: -1, dirY: -1, scale: 1.35 }  // правый нижний угол
+  { id: 0, lon: 146, lat: 2,  scale: 1.55 }, // главный тёмный дверной проём
+  { id: 1, lon: 215, lat: -4, scale: 1.35 }  // дальний тёмный угол комнаты
 ];
 
-function createCornerShadowEntityMesh(anchor) {
+function createThickeningDarknessMesh(anchor) {
   const uniforms = {
     uTime: { value: 0 },
-    uGrowth: { value: 0.0 },      // 0 = спит в щели, 1 = полностью вылезла из тёмного угла
-    uDisperse: { value: 0.0 },    // 0 = в темноте, 1 = разогнана лучом фонаря
-    uDir: { value: new THREE.Vector2(anchor.dirX, anchor.dirY) },
-    uSeed: { value: anchor.id * 23.7 + Math.random() * 10.0 }
+    uThickness: { value: 0.0 },   // 0 = обычная тень комнаты, 1 = густая живая тьма
+    uDisperse: { value: 0.0 },    // 0 = в темноте, 1 = рассеяна лучом фонаря
+    uSeed: { value: anchor.id * 31.4 + Math.random() * 12.0 }
   };
 
   const mat = new THREE.ShaderMaterial({
@@ -1987,9 +1973,8 @@ function createCornerShadowEntityMesh(anchor) {
     `,
     fragmentShader: `
       uniform float uTime;
-      uniform float uGrowth;
+      uniform float uThickness;
       uniform float uDisperse;
-      uniform vec2 uDir;
       uniform float uSeed;
       varying vec2 vUv;
 
@@ -2014,110 +1999,80 @@ function createCornerShadowEntityMesh(anchor) {
         mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
         for (int i = 0; i < 5; i++) {
           v += a * noise(p);
-          p = rot * p * 2.05;
+          p = rot * p * 2.04;
           a *= 0.5;
         }
         return v;
       }
 
-      float sdSegment(vec2 p, vec2 a, vec2 b) {
-        vec2 pa = p - a, ba = b - a;
-        float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-        return length(pa - ba * h);
-      }
-
       void main() {
         float t = uTime + uSeed;
 
-        // Угол-источник находится со стороны (-uDir.x, -uDir.y)
-        vec2 cornerOrigin = vec2(0.5 - uDir.x * 0.44, 0.5 - uDir.y * 0.44);
+        // Медленное «дыхание» сгустка тьмы
+        float breath = 1.0 + sin(t * 1.15) * 0.08 + cos(t * 0.65) * 0.05;
+        vec2 drift = vec2(sin(t * 0.55) * 0.035, cos(t * 0.48) * 0.03);
 
-        // Многослойная турбулентность ползучих клубов дыма
+        // Клубящийся дым внутри тёмного участка
         vec2 q = vec2(
-          fbm(vUv * 4.2 + vec2(t * 0.25, -t * 0.32)),
-          fbm(vUv * 4.2 + vec2(-t * 0.28, t * 0.24) + vec2(3.7, 8.1))
+          fbm(vUv * 3.6 + vec2(t * 0.16, -t * 0.22)),
+          fbm(vUv * 3.6 + vec2(-t * 0.19, t * 0.15) + vec2(4.2, 7.3))
         );
         vec2 r = vec2(
-          fbm(vUv * 7.2 + 2.4 * q + vec2(1.9, 5.4) + vec2(t * 0.34, -t * 0.39)),
-          fbm(vUv * 7.2 + 2.4 * q + vec2(7.1, 2.3) + vec2(-t * 0.31, t * 0.35))
+          fbm(vUv * 6.4 + 2.1 * q + vec2(1.4, 6.2) + vec2(t * 0.21, -t * 0.26)),
+          fbm(vUv * 6.4 + 2.1 * q + vec2(8.1, 3.1) + vec2(-t * 0.18, t * 0.23))
         );
 
-        // При попадании фонаря клубы дыма срываются обратно в угол и рассеиваются
-        vec2 p = vUv + (r - 0.5) * (0.13 + uDisperse * 0.24) - uDir * (uDisperse * 0.22);
+        vec2 center = vec2(0.5, 0.52) + drift;
+        vec2 p = vUv + (r - 0.5) * (0.11 + uDisperse * 0.18);
 
-        float g = smoothstep(0.0, 1.0, uGrowth);
+        float thick = smoothstep(0.0, 1.0, uThickness);
 
-        // 1. Базовый сгусток мрака в самом углу (откуда вылезает тень)
-        float dCornerMass = length((p - cornerOrigin) / vec2(0.32 + g * 0.22, 0.32 + g * 0.22));
-        float field = smoothstep(1.25, 0.15, dCornerMass) * (0.65 + g * 0.45);
+        // Мягкое, органическое облако сгущающейся тьмы (без каких-либо щупалец!)
+        vec2 rad = vec2(0.24 + thick * 0.14, 0.30 + thick * 0.16) * breath;
+        float dist = length((p - center) / rad);
+        float cloudBase = smoothstep(1.35, 0.12, dist);
 
-        // 2. Вытягивающаяся из угла сгорбленная фигура / голова-наблюдатель
-        vec2 sway = vec2(sin(t * 1.15) * 0.045, cos(t * 0.95) * 0.04);
-        vec2 bodyCore = cornerOrigin + uDir * (0.14 + g * 0.26) + sway;
-        float dBody = length((p - bodyCore) / vec2(0.14 + g * 0.06, 0.19 + g * 0.07));
-        field += smoothstep(1.25, 0.18, dBody) * g * 0.95;
+        // Внутренний неясный силуэт в самой глубине темноты — чуть темнее и плотнее, едва шевелится
+        vec2 innerShift = vec2(sin(t * 0.85) * 0.03, cos(t * 0.7) * 0.02);
+        float innerCore = smoothstep(0.62, 0.05, length((p - (center + innerShift)) / vec2(0.14, 0.24)));
 
-        // Голова, наклоняющаяся и выглядывающая из угла в центр комнаты
-        vec2 headPos = bodyCore + uDir * (0.08 + g * 0.11) + vec2(sin(t * 0.85) * 0.04, cos(t * 1.3) * 0.025);
-        float dHead = length((p - headPos) / vec2(0.085, 0.105));
-        field += smoothstep(1.25, 0.20, dHead) * smoothstep(0.25, 0.95, g) * 0.95;
+        float smokeTex = fbm(vUv * 5.2 + r * 2.0 - vec2(0.0, t * 0.28));
+        float wisps    = fbm(vUv * 10.5 - q * 2.2 + vec2(t * 0.12, -t * 0.32));
 
-        // 3. Три длинных шевелящихся дымных щупальца/когтистых лапы, ползущих из угла
-        for (int i = 0; i < 3; i++) {
-          float fi = float(i) - 1.0;
-          vec2 perp = vec2(-uDir.y, uDir.x) * fi;
-          float reach = (0.18 + g * 0.42) * (1.0 - abs(fi) * 0.18);
-          vec2 tip = cornerOrigin
-                   + uDir * reach
-                   + perp * (0.14 + sin(t * (1.3 + float(i) * 0.35) + float(i)) * 0.075);
-          vec2 mid = mix(cornerOrigin, tip, 0.52)
-                   + perp * (0.06 + cos(t * 1.6 + float(i)) * 0.05);
+        float density = cloudBase * (0.58 + smokeTex * 0.68) + innerCore * 0.42 + (wisps - 0.5) * 0.22 * cloudBase;
+        density -= uDisperse * (0.65 + (1.0 - wisps) * 0.55);
 
-          float dTendril = min(sdSegment(p, cornerOrigin, mid), sdSegment(p, mid, tip));
-          field += smoothstep(0.065, 0.008, dTendril) * (0.45 + g * 0.55);
-        }
+        float alpha = smoothstep(0.18, 0.74, density) * smoothstep(0.02, 0.25, uThickness) * (1.0 - uDisperse * 0.94);
 
-        // Модулируем плотность живыми клубами чёрного дыма
-        float smokeBillow = fbm(vUv * 5.8 + r * 2.3 - uDir * t * 0.45);
-        float fineWisps   = fbm(vUv * 13.0 - q * 2.6 - vec2(t * 0.25, -t * 0.55));
-        float density = field * (0.55 + smokeBillow * 0.82) + (fineWisps - 0.45) * 0.34 * field;
-        density -= uDisperse * (0.58 + (1.0 - fineWisps) * 0.65);
+        // Глубокий бархатный мрак с едва заметной дымчатой кромкой
+        vec3 edgeSmoke = vec3(0.055, 0.065, 0.058);
+        vec3 deepVoid  = vec3(0.004, 0.006, 0.005);
+        vec3 col = mix(edgeSmoke, deepVoid, smoothstep(0.20, 0.68, density));
 
-        float alpha = smoothstep(0.22, 0.72, density) * smoothstep(0.02, 0.25, uGrowth) * (1.0 - uDisperse * 0.92);
+        // Едва уловимый призрачный отблеск в глубине тьмы (появляется редко, на долю секунды, когда тьма сгустилась)
+        float glintCycle = pow(max(0.0, sin(t * 0.62) * sin(t * 1.47)), 8.0);
+        vec2 gPos1 = center + innerShift + vec2(-0.022, 0.065);
+        vec2 gPos2 = center + innerShift + vec2( 0.022, 0.062);
+        float glint = exp(-dot((p - gPos1) / vec2(0.009, 0.005), (p - gPos1) / vec2(0.009, 0.005)) * 3.2)
+                    + exp(-dot((p - gPos2) / vec2(0.009, 0.005), (p - gPos2) / vec2(0.009, 0.005)) * 3.2);
+        float glintVis = smoothstep(0.68, 0.96, thick) * glintCycle * (1.0 - smoothstep(0.0, 0.25, uDisperse));
+        col += vec3(0.72, 0.68, 0.58) * glint * glintVis * 0.65;
 
-        // Глубокий угольный силуэт с пепельно-дымчатой каймой
-        vec3 col = mix(vec3(0.08, 0.095, 0.085), vec3(0.008, 0.01, 0.009), smoothstep(0.24, 0.72, density));
-
-        // 4. Тусклые жуткие глаза в глубине угла (открываются, когда тень сильно разрослась без фонаря)
-        vec2 eyeL = headPos + vec2(-0.024, 0.006);
-        vec2 eyeR = headPos + vec2( 0.024, -0.004);
-        float blink = smoothstep(-0.3, 0.35, sin(t * 0.9 + uSeed) * sin(t * 2.2));
-        float eyelid = mix(0.22, 1.0, blink);
-        vec2 dEL = (p - eyeL) / vec2(0.012, 0.007 * eyelid);
-        vec2 dER = (p - eyeR) / vec2(0.012, 0.007 * eyelid);
-        float eyeGlow = exp(-dot(dEL, dEL) * 2.8) + exp(-dot(dER, dER) * 2.8);
-
-        float eyeVis = smoothstep(0.58, 0.96, g) * (1.0 - smoothstep(0.0, 0.35, uDisperse));
-        col += vec3(0.92, 0.84, 0.68) * eyeGlow * eyeVis * (0.8 + 0.2 * sin(t * 5.7)) * 1.3;
-
-        float finalAlpha = clamp(max(alpha * 0.97, eyeGlow * eyeVis * 0.92), 0.0, 1.0);
-
-        // Мягкое растворение по краям плашки
-        float edgeMask = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x)
-                       * smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
-        gl_FragColor = vec4(col, finalAlpha * edgeMask);
+        float edgeMask = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x)
+                       * smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.84, vUv.y);
+        gl_FragColor = vec4(col, clamp(alpha * edgeMask, 0.0, 0.95));
       }
     `
   });
 
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6), mat);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 5.6), mat);
   return { anchor, mesh, mat, uniforms, growth: 0.0, disperse: 0.0, lastSoundAt: 0 };
 }
 
 function build3DShadowEntity() {
   const group = new THREE.Group();
-  const corners = CORNER_SHADOW_ANCHORS.map(anc => {
-    const item = createCornerShadowEntityMesh(anc);
+  const corners = DARK_POCKET_DEFAULTS.map(anc => {
+    const item = createThickeningDarknessMesh(anc);
     group.add(item.mesh);
     return item;
   });
@@ -2321,117 +2276,138 @@ const PSYCHO_AFTERMATH_MS     = 4000;  // последние 4 сек — зат
 const psychoBgm = document.getElementById("psycho-bgm");
 let psychoAudioUnlocked = false;
 
-// Стерео-панорамный движок для whispers1.ogg, whispers2.ogg, whispers3.ogg (от левого уха к правому)
+// Стерео-панорамный движок для whispers1.ogg, whispers2.ogg, whispers3.ogg через Web Audio AudioBuffer
+// (гарантированно работает на Android/iOS/Desktop из таймеров и плавно двигает звук от левого уха к правому)
 const whisperStereoRig = {
-  initialized: false,
-  tracks: [], // { el, panner, gain }
+  loadingStarted: false,
+  buffers: [null, null, null],
+  files: ["whispers1.ogg", "whispers2.ogg", "whispers3.ogg"],
   nextWhisperAt: 0,
-  trackCursor: 0
+  trackCursor: 0,
+  activeSources: []
 };
 
 function initWhisperStereoTracks() {
-  if (whisperStereoRig.initialized) return;
-  const ids = ["whisper-1", "whisper-2", "whisper-3"];
-  const els = ids.map(id => document.getElementById(id)).filter(Boolean);
-  if (els.length === 0) return;
+  if (whisperStereoRig.loadingStarted) return;
+  if (!audioEngine.ctx) audioEngine.init();
+  if (!audioEngine.ctx) return;
 
-  whisperStereoRig.initialized = true;
-  els.forEach((el, idx) => {
-    el.loop = false;
-    el.preload = "auto";
-    let panner = null;
-    let gainNode = null;
-    if (audioEngine.ctx && typeof audioEngine.ctx.createMediaElementSource === "function") {
-      try {
-        const src = audioEngine.ctx.createMediaElementSource(el);
-        panner = audioEngine.ctx.createStereoPanner();
-        panner.pan.value = -0.9;
-        gainNode = audioEngine.ctx.createGain();
-        gainNode.gain.value = 0.85;
-        src.connect(gainNode);
-        gainNode.connect(panner);
-        panner.connect(audioEngine.compressor || audioEngine.ctx.destination);
-      } catch (e) {}
-    }
-    whisperStereoRig.tracks.push({ el, panner, gainNode, idx, startedAt: 0, durMs: 4200, dir: idx % 2 === 0 ? 1 : -1 });
+  whisperStereoRig.loadingStarted = true;
+  whisperStereoRig.files.forEach((url, idx) => {
+    fetch(url)
+      .then(resp => {
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        return resp.arrayBuffer();
+      })
+      .then(arrBuf => audioEngine.ctx.decodeAudioData(arrBuf))
+      .then(audioBuf => {
+        whisperStereoRig.buffers[idx] = audioBuf;
+      })
+      .catch(() => {
+        // Файл может быть ещё не залит в репозиторий — в этом случае сработает запасной шёпот
+      });
   });
 }
 
-function triggerPanningWhisper(intensity = 0.75) {
+function triggerPanningWhisper(intensity = 0.85) {
+  if (!audioEngine.ctx) audioEngine.init();
+  if (!audioEngine.ctx || !audioEngine.enabled) return;
+  if (audioEngine.ctx.state === "suspended") {
+    audioEngine.ctx.resume().catch(() => {});
+  }
   initWhisperStereoTracks();
-  if (!audioEngine.enabled) return;
 
-  // Всегда дублируем лёгким процедурным шёпотом на случай, если OGG-файл ещё не загружен
-  if (whisperStereoRig.tracks.length === 0) {
-    audioEngine.playWhisper();
-    return;
-  }
-
-  const slot = whisperStereoRig.tracks[whisperStereoRig.trackCursor % whisperStereoRig.tracks.length];
+  const idx = whisperStereoRig.trackCursor % 3;
   whisperStereoRig.trackCursor += 1;
+  // Чередуем движение панорамы: от левого уха (-1.0) к правому (+1.0) и наоборот
+  const dir = (whisperStereoRig.trackCursor % 2 === 1) ? 1 : -1;
 
-  const el = slot.el;
-  slot.startedAt = performance.now();
-  slot.durMs = (el.duration && isFinite(el.duration) && el.duration > 0.5) ? (el.duration * 1000) : 4200;
-  // Чередуем движение: слева направо (-1 -> +1) и справа налево (+1 -> -1)
-  slot.dir = (whisperStereoRig.trackCursor % 2 === 1) ? 1 : -1;
+  const buf = whisperStereoRig.buffers[idx];
+  if (buf) {
+    try {
+      const now = audioEngine.ctx.currentTime;
+      const dur = Math.max(1.5, buf.duration);
 
-  if (slot.panner && audioEngine.ctx) {
-    const now = audioEngine.ctx.currentTime;
-    const durSec = Math.max(1.8, slot.durMs / 1000);
-    slot.panner.pan.cancelScheduledValues(now);
-    slot.panner.pan.setValueAtTime(-0.95 * slot.dir, now);
-    slot.panner.pan.linearRampToValueAtTime(0.95 * slot.dir, now + durSec);
+      const src = audioEngine.ctx.createBufferSource();
+      src.buffer = buf;
+
+      const panner = audioEngine.ctx.createStereoPanner();
+      panner.pan.setValueAtTime(-0.98 * dir, now);
+      panner.pan.linearRampToValueAtTime(0.98 * dir, now + dur);
+
+      const gain = audioEngine.ctx.createGain();
+      const targetVol = Math.min(1.4, 0.55 + intensity * 0.85);
+      gain.gain.setValueAtTime(0.02, now);
+      gain.gain.linearRampToValueAtTime(targetVol, now + Math.min(0.45, dur * 0.2));
+      gain.gain.setValueAtTime(targetVol, Math.max(now + 0.5, now + dur - 0.35));
+      gain.gain.linearRampToValueAtTime(0.001, now + dur);
+
+      src.connect(gain);
+      gain.connect(panner);
+      panner.connect(audioEngine.master || audioEngine.ctx.destination);
+      if (audioEngine.convolver) {
+        const wetSend = audioEngine.ctx.createGain();
+        wetSend.gain.value = 0.32;
+        panner.connect(wetSend);
+        wetSend.connect(audioEngine.convolver);
+      }
+
+      src.onended = () => {
+        const pos = whisperStereoRig.activeSources.indexOf(src);
+        if (pos !== -1) whisperStereoRig.activeSources.splice(pos, 1);
+      };
+      whisperStereoRig.activeSources.push(src);
+      src.start(now);
+      return;
+    } catch (e) {}
   }
-  if (slot.gainNode && audioEngine.ctx) {
-    const now = audioEngine.ctx.currentTime;
-    slot.gainNode.gain.cancelScheduledValues(now);
-    slot.gainNode.gain.setValueAtTime(0.05, now);
-    slot.gainNode.gain.linearRampToValueAtTime(Math.min(1.35, 0.45 + intensity * 0.85), now + 0.6);
-  }
 
-  el.muted = false;
-  el.volume = Math.min(1.0, 0.35 + intensity * 0.65);
-  try { el.currentTime = 0; } catch (e) {}
-  const p = el.play();
-  if (p && typeof p.catch === "function") {
-    p.catch(() => {
-      // Если OGG-файл отсутствует в репозитории или заблокирован — играет процедурный шёпот
-      audioEngine.playWhisper();
-    });
+  // Fallback: если AudioBuffer ещё качается или OGG не поддерживается устройством — пробуем <audio> + процедурный шёпот
+  const fallbackEl = document.getElementById(`whisper-${idx + 1}`);
+  if (fallbackEl) {
+    fallbackEl.muted = false;
+    fallbackEl.volume = Math.min(1.0, 0.45 + intensity * 0.55);
+    try { fallbackEl.currentTime = 0; } catch (e) {}
+    const p = fallbackEl.play();
+    if (p && typeof p.catch === "function") {
+      p.catch(() => audioEngine.playWhisper());
+    }
+  } else {
+    audioEngine.playWhisper();
   }
 }
 
 function stopAllPanningWhispers() {
-  whisperStereoRig.tracks.forEach(t => {
-    try {
-      t.el.pause();
-      t.el.currentTime = 0;
-    } catch (e) {}
+  while (whisperStereoRig.activeSources.length > 0) {
+    const src = whisperStereoRig.activeSources.pop();
+    try { src.stop(); } catch (e) {}
+  }
+  [1, 2, 3].forEach(n => {
+    const el = document.getElementById(`whisper-${n}`);
+    if (el) {
+      try { el.pause(); el.currentTime = 0; } catch (e) {}
+    }
   });
 }
 
 function unlockPsychoAudioElement() {
   initWhisperStereoTracks();
-  if (!psychoAudioUnlocked) {
-    const mediaList = [psychoBgm, ...whisperStereoRig.tracks.map(t => t.el)].filter(Boolean);
-    mediaList.forEach(m => {
-      try {
-        const prevVol = m.volume;
-        m.volume = 0.001;
-        const p = m.play();
-        if (p && typeof p.then === "function") {
-          p.then(() => {
-            if (!psychoState.active) {
-              m.pause();
-              m.currentTime = 0;
-            }
-            m.volume = prevVol || 0.88;
-          }).catch(() => {});
-        }
-      } catch (e) {}
-    });
-    psychoAudioUnlocked = true;
+  if (!psychoAudioUnlocked && psychoBgm) {
+    try {
+      const prevVol = psychoBgm.volume;
+      psychoBgm.volume = 0.001;
+      const p = psychoBgm.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          if (!psychoState.active) {
+            psychoBgm.pause();
+            psychoBgm.currentTime = 0;
+          }
+          psychoBgm.volume = prevVol || 0.92;
+          psychoAudioUnlocked = true;
+        }).catch(() => {});
+      }
+    } catch (e) {}
   }
 }
 
@@ -2765,47 +2741,36 @@ function animate(time) {
 
   if (entData && Array.isArray(entData.corners) && inGameActive) {
     shadowEntity.visible = true;
-    const beamRadiusPx = (flashlightSpriteRad || Math.min(w, h) * FLASHLIGHT_RATIO) * 0.95;
+    const beamRadiusPx = (flashlightSpriteRad || Math.min(w, h) * FLASHLIGHT_RATIO) * 0.92;
     let terrorSum = 0;
 
     for (let i = 0; i < entData.corners.length; i++) {
       const c = entData.corners[i];
-      const anc = c.anchor;
+      const anc = c.anchor || DARK_POCKET_DEFAULTS[i];
 
-      // Позиционируем тень строго в углах видимой сцены (и в 3D-углах панорамы для Сектора 10)
       if (room && room.is360EditorRoom) {
         const wSpot = SECTOR10_WORLD_SHADOWS[i] || SECTOR10_WORLD_SHADOWS[0];
         const phi = THREE.MathUtils.degToRad(90 - wSpot.lat);
         const theta = THREE.MathUtils.degToRad(wSpot.lon);
-        const r = 15.0;
+        const r = 15.5;
         c.mesh.position.set(
           r * Math.sin(phi) * Math.cos(theta),
           r * Math.cos(phi),
           r * Math.sin(phi) * Math.sin(theta)
         );
         c.mesh.lookAt(camera.position);
-        const s360 = wSpot.scale || 1.35;
+        const s360 = wSpot.scale || 1.45;
         c.mesh.scale.set(s360, s360, 1);
-        c.uniforms.uDir.value.set(wSpot.dirX, wSpot.dirY);
-      } else if (anc.isViewportCorner) {
-        // Всегда точно в 4 углах видимого экрана (работает и на десктопе 16:9, и на вертикальном телефоне)
-        const cx = anc.vx * viewW + camX * 0.35;
-        const cy = anc.vy * viewH + camY * 0.35;
-        const sc = Math.min(viewW, viewH) * 0.145;
-        c.mesh.position.set(cx, cy, 0.45);
-        c.mesh.rotation.set(0, 0, 0);
-        c.mesh.scale.set(sc, sc, 1);
       } else {
-        // 5-й очаг — в самой тёмной нише/проёме внутри локации
+        // Размещаем сгусток строго в самом тёмном месте самой картинки локации
         const cx = (anc.nx - 0.5) * planeW;
         const cy = (0.5 - anc.ny) * planeH;
-        const sc = Math.min(viewW, viewH) * 0.135;
-        c.mesh.position.set(cx, cy, 0.42);
+        const sc = planeH * 0.175;
+        c.mesh.position.set(cx, cy, 0.35);
         c.mesh.rotation.set(0, 0, 0);
         c.mesh.scale.set(sc, sc, 1);
       }
 
-      // Проецируем реальную 3D-позицию центра тени в экранные координаты для точной проверки луча фонаря
       const wp = c.mesh.position.clone().project(camera);
       const screenX = (wp.x * 0.5 + 0.5) * w;
       const screenY = (-wp.y * 0.5 + 0.5) * h;
@@ -2814,58 +2779,44 @@ function animate(time) {
       const litByFlashlight = flashlightOn && (distToBeam < beamRadiusPx);
 
       if (litByFlashlight) {
-        // Луч фонаря осветил угол -> тень в ужасе распадается в дым и уползает обратно в щель
-        if (c.growth > 0.45 && c.disperse < 0.25 && (time - c.lastSoundAt) > 6500 && audioEngine.enabled) {
+        // Луч фонаря осветил тёмный участок -> сгусток тьмы рассеивается
+        if (c.growth > 0.52 && c.disperse < 0.25 && (time - c.lastSoundAt) > 8000 && audioEngine.enabled) {
           c.lastSoundAt = time;
           audioEngine.playWhisper();
         }
-        c.disperse += (1.0 - c.disperse) * (1 - Math.pow(1 - 0.18, dt));
-        c.growth   += (0.0 - c.growth)   * (1 - Math.pow(1 - 0.09, dt));
+        c.disperse += (1.0 - c.disperse) * (1 - Math.pow(1 - 0.16, dt));
+        c.growth   += (0.0 - c.growth)   * (1 - Math.pow(1 - 0.08, dt));
       } else {
-        // Фонарь отведён от угла (или выключен) -> в темноте угла начинает шевелиться и собираться тень
-        c.disperse += (0.0 - c.disperse) * (1 - Math.pow(1 - 0.05, dt));
-        // Углы просыпаются с разной скоростью, а при выключенном фонаре — вдвое быстрее
-        const awakeRate = flashlightOn ? (0.0055 + (i % 2) * 0.0018) : 0.014;
-        const maxGrowth = flashlightOn ? 0.92 : 1.0;
-        c.growth += (maxGrowth - c.growth) * (1 - Math.pow(1 - awakeRate, dt));
+        // В темноте тьма медленно сгущается, пульсирует и заставляет сердце биться сильнее
+        c.disperse += (0.0 - c.disperse) * (1 - Math.pow(1 - 0.045, dt));
+        const awakeRate = flashlightOn ? (0.0045 + i * 0.0015) : 0.011;
+        c.growth += (1.0 - c.growth) * (1 - Math.pow(1 - awakeRate, dt));
 
-        // Тихий шорох/скрип из неосвещённого угла, когда сущность почти собралась
-        if (c.growth > 0.72 && (time - c.lastSoundAt) > 14000 && Math.random() < 0.012 && audioEngine.enabled) {
+        if (c.growth > 0.78 && (time - c.lastSoundAt) > 16000 && Math.random() < 0.009 && audioEngine.enabled) {
           c.lastSoundAt = time;
-          if (Math.random() < 0.5) audioEngine.playWallScratching();
-          else audioEngine.playWoodCreak();
+          audioEngine.playWoodCreak();
         }
       }
 
       c.uniforms.uTime.value = time * 0.001;
-      c.uniforms.uGrowth.value = c.growth;
+      c.uniforms.uThickness.value = c.growth;
       c.uniforms.uDisperse.value = c.disperse;
 
       terrorSum += Math.max(0, c.growth * (1.0 - c.disperse));
     }
 
-    // Суммарный ужас от живых теней в углах (0..1)
-    const normTerror = Math.min(1.0, terrorSum / 2.85);
-    entData.totalTerror += (normTerror - entData.totalTerror) * (1 - Math.pow(1 - 0.06, dt));
+    // Уровень тревоги от сгущающейся тьмы (0..1) -> учащает сердцебиение
+    const normTerror = Math.min(1.0, terrorSum / 1.65);
+    entData.totalTerror += (normTerror - entData.totalTerror) * (1 - Math.pow(1 - 0.05, dt));
 
-    // Оторопь и нарастание паники, если игрок долго не разгоняет тени в углах
-    if (entData.totalTerror > 0.58) {
-      panicState.dread = Math.min(1.0, panicState.dread + (entData.totalTerror - 0.55) * 0.0032 * dt);
-      if ((time - entData.lastHorrorPulseAt) > 2200 && audioEngine.enabled) {
+    if (entData.totalTerror > 0.45) {
+      panicState.dread = Math.min(1.0, panicState.dread + (entData.totalTerror - 0.45) * 0.0028 * dt);
+      // Чем гуще тьма в тёмных местах локации, тем чаще и сильнее стучит сердце
+      const pulseInterval = Math.max(620, 1450 - entData.totalTerror * 780);
+      if ((time - entData.lastHorrorPulseAt) > pulseInterval && audioEngine.enabled) {
         entData.lastHorrorPulseAt = time;
-        audioEngine.playHeartbeatPulse(Math.min(1.0, 0.55 + entData.totalTerror * 0.45));
+        audioEngine.playHeartbeatPulse(Math.min(1.0, 0.5 + entData.totalTerror * 0.5));
       }
-      // Если углы совсем заросли тенями и игрок в оцепенении — может сорваться в панический приступ
-      if (entData.totalTerror > 0.86 && panicState.dread > 0.88 && !panicState.active) {
-        triggerPanicEpisode(time);
-      }
-    }
-
-    // Вязкое оцепенение (медленное тяжёлое дыхание камеры, без тряски)
-    if (entData.totalTerror > 0.55 && !REDUCE_MOTION) {
-      const dreadBreath = (entData.totalTerror - 0.55) * 0.06;
-      camera.position.y += Math.sin(time * 0.0018) * dreadBreath;
-      camera.position.z -= (entData.totalTerror - 0.55) * 0.22;
     }
   } else {
     shadowEntity.visible = false;
@@ -3265,10 +3216,10 @@ function spawnShadowEntity(force = false) {
   if (!shadowEntity || !shadowEntity.userData || !Array.isArray(shadowEntity.userData.corners)) return;
   const corners = shadowEntity.userData.corners;
   corners.forEach(c => {
-    if (force || Math.random() < 0.65) {
-      c.growth = Math.max(c.growth, force ? 0.55 : 0.32);
+    if (force || Math.random() < 0.7) {
+      c.growth = Math.max(c.growth, force ? 0.62 : 0.36);
       c.disperse = 0.0;
-      c.uniforms.uSeed.value = c.anchor.id * 23.7 + Math.random() * 15.0;
+      c.uniforms.uSeed.value = (c.anchor ? c.anchor.id : 0) * 31.4 + Math.random() * 15.0;
     }
   });
   if (audioEngine.enabled) audioEngine.playSubterraneanRumble();
@@ -3569,6 +3520,7 @@ let introProceduralMixActive = false;
 function startIntroProceduralLayer() {
   if (introProceduralMixActive) return;
   audioEngine.init();
+  initWhisperStereoTracks();
   if (!audioEngine.ctx || !audioEngine.enabled) return;
 
   introProceduralMixActive = true;
