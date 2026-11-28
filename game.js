@@ -1238,11 +1238,17 @@ function detectDarkSpotsForImageSource(img, roomIdx) {
 
 function applyDarkAnchorsToCornerShadows(roomIdx) {
   if (!shadowEntity || !shadowEntity.userData || !Array.isArray(shadowEntity.userData.corners)) return;
-  const anchors = roomDarkAnchors[roomIdx] || CORNER_SHADOW_ANCHORS;
+  const detected = roomDarkAnchors[roomIdx];
   shadowEntity.userData.corners.forEach((c, idx) => {
-    const anc = anchors[idx] || CORNER_SHADOW_ANCHORS[idx];
-    c.anchor = anc;
-    c.uniforms.uDir.value.set(anc.dirX, anc.dirY);
+    if (idx < 4) {
+      const anc = CORNER_SHADOW_ANCHORS[idx];
+      c.anchor = anc;
+      c.uniforms.uDir.value.set(anc.dirX, anc.dirY);
+    } else {
+      const niche = (detected && detected[0]) ? detected[0] : { nx: 0.5, ny: 0.5, dirX: 0, dirY: 1 };
+      c.anchor = { id: 4, name: "DARK_NICHE", nx: niche.nx, ny: niche.ny, dirX: niche.dirX || 0, dirY: niche.dirY || 1, isViewportCorner: false };
+      c.uniforms.uDir.value.set(c.anchor.dirX, c.anchor.dirY);
+    }
   });
 }
 
@@ -1943,10 +1949,20 @@ function tryAutoLoadImages() {
        разрывается на клубы дыма и втягивается обратно в щель угла.
 ============================================================ */
 const CORNER_SHADOW_ANCHORS = [
-  { id: 0, name: "TOP_LEFT",     nx: 0.08, ny: 0.14, dirX:  1, dirY:  1 },
-  { id: 1, name: "TOP_RIGHT",    nx: 0.92, ny: 0.14, dirX: -1, dirY:  1 },
-  { id: 2, name: "BOTTOM_LEFT",  nx: 0.09, ny: 0.86, dirX:  1, dirY: -1 },
-  { id: 3, name: "BOTTOM_RIGHT", nx: 0.91, ny: 0.86, dirX: -1, dirY: -1 }
+  { id: 0, name: "TOP_LEFT",     vx: -0.44, vy:  0.42, dirX:  1, dirY:  1, isViewportCorner: true },
+  { id: 1, name: "TOP_RIGHT",    vx:  0.44, vy:  0.42, dirX: -1, dirY:  1, isViewportCorner: true },
+  { id: 2, name: "BOTTOM_LEFT",  vx: -0.44, vy: -0.40, dirX:  1, dirY: -1, isViewportCorner: true },
+  { id: 3, name: "BOTTOM_RIGHT", vx:  0.44, vy: -0.40, dirX: -1, dirY: -1, isViewportCorner: true },
+  { id: 4, name: "DARK_NICHE",   nx:  0.50, ny:  0.50, dirX:  0, dirY:  1, isViewportCorner: false }
+];
+
+// Мировые 3D-позиции тёмных углов и дверного проёма для 360°-сектора (Сектор 10)
+const SECTOR10_WORLD_SHADOWS = [
+  { id: 0, lon: 146, lat:  4,  dirX:  0, dirY:  1, scale: 1.55 }, // центральный тёмный проём
+  { id: 1, lon: 112, lat:  16, dirX:  1, dirY:  1, scale: 1.35 }, // левый верхний угол стены
+  { id: 2, lon: 180, lat:  16, dirX: -1, dirY:  1, scale: 1.35 }, // правый верхний угол стены
+  { id: 3, lon: 114, lat: -14, dirX:  1, dirY: -1, scale: 1.35 }, // левый нижний угол
+  { id: 4, lon: 178, lat: -14, dirX: -1, dirY: -1, scale: 1.35 }  // правый нижний угол
 ];
 
 function createCornerShadowEntityMesh(anchor) {
@@ -2288,35 +2304,135 @@ function updateAndRenderCornerFog(now) {
 
 
 /* ============================================================
-   ИЗМЕНЁННОЕ СОСТОЯНИЕ (ПСИХО / ДАВЯЩИЙ ЭФФЕКТ МАНЬЯКА В СЕКТОРЕ 10)
-   - Срабатывает в Секторе 10 (id === 9), если загадка не решена за 60 секунд
-   - Длится 15 секунд, затем автоматически завершается с остаточными вспышками
-     и галлюцинацией быстрой смены локаций
-   - Трек psycho.ogg играет ТОЛЬКО во время режима psycho
+   РЕЖИМ PSYCHO (ВО ВСЕХ ЛОКАЦИЯХ 1–10)
+   - Нарастающая подводка шёпотов whispers1.ogg, whispers2.ogg, whispers3.ogg
+     со стерео-панорамой от левого уха к правому за 18 секунд до срыва
+   - Через 60 секунд в локации включается режим PSYCHO (на 16 секунд):
+     * инвертированные цвета локации;
+     * жёсткий стробоскоп (вспышки света / негатива);
+     * резкая галлюцинаторная смена нескольких комнат-видений;
+     * учащённый стук сердца (~135 уд/мин), psycho.ogg и стерео-шёпоты;
+     * автоматический выход через 16 секунд с остаточными вспышками.
 ============================================================ */
-const PSYCHO_TRIGGER_DELAY_MS = 60000; // 1 минута без решения загадки в Секторе 10
-const PSYCHO_DURATION_MS      = 15000; // автоматический выход через 15 секунд
-const PSYCHO_AFTERMATH_MS     = 4500;  // последние 4.5 сек: остаточные вспышки и мелькание локаций
+const PSYCHO_TRIGGER_DELAY_MS = 60000; // 60 секунд в локации до срыва в psycho
+const PSYCHO_LEADIN_MS        = 18000; // за 18 сек (на 42-й сек) начинаются нарастающие стерео-шёпоты
+const PSYCHO_DURATION_MS      = 16000; // длительность режима psycho — 16 секунд
+const PSYCHO_AFTERMATH_MS     = 4000;  // последние 4 сек — затухающие остаточные вспышки
 const psychoBgm = document.getElementById("psycho-bgm");
 let psychoAudioUnlocked = false;
 
-function unlockPsychoAudioElement() {
-  if (!psychoBgm || psychoAudioUnlocked) return;
-  try {
-    const prevVol = psychoBgm.volume;
-    psychoBgm.volume = 0.001;
-    const p = psychoBgm.play();
-    if (p && typeof p.then === "function") {
-      p.then(() => {
-        if (!psychoState.active) {
-          psychoBgm.pause();
-          psychoBgm.currentTime = 0;
-        }
-        psychoBgm.volume = prevVol || 0.88;
-        psychoAudioUnlocked = true;
-      }).catch(() => {});
+// Стерео-панорамный движок для whispers1.ogg, whispers2.ogg, whispers3.ogg (от левого уха к правому)
+const whisperStereoRig = {
+  initialized: false,
+  tracks: [], // { el, panner, gain }
+  nextWhisperAt: 0,
+  trackCursor: 0
+};
+
+function initWhisperStereoTracks() {
+  if (whisperStereoRig.initialized) return;
+  const ids = ["whisper-1", "whisper-2", "whisper-3"];
+  const els = ids.map(id => document.getElementById(id)).filter(Boolean);
+  if (els.length === 0) return;
+
+  whisperStereoRig.initialized = true;
+  els.forEach((el, idx) => {
+    el.loop = false;
+    el.preload = "auto";
+    let panner = null;
+    let gainNode = null;
+    if (audioEngine.ctx && typeof audioEngine.ctx.createMediaElementSource === "function") {
+      try {
+        const src = audioEngine.ctx.createMediaElementSource(el);
+        panner = audioEngine.ctx.createStereoPanner();
+        panner.pan.value = -0.9;
+        gainNode = audioEngine.ctx.createGain();
+        gainNode.gain.value = 0.85;
+        src.connect(gainNode);
+        gainNode.connect(panner);
+        panner.connect(audioEngine.compressor || audioEngine.ctx.destination);
+      } catch (e) {}
     }
-  } catch (e) {}
+    whisperStereoRig.tracks.push({ el, panner, gainNode, idx, startedAt: 0, durMs: 4200, dir: idx % 2 === 0 ? 1 : -1 });
+  });
+}
+
+function triggerPanningWhisper(intensity = 0.75) {
+  initWhisperStereoTracks();
+  if (!audioEngine.enabled) return;
+
+  // Всегда дублируем лёгким процедурным шёпотом на случай, если OGG-файл ещё не загружен
+  if (whisperStereoRig.tracks.length === 0) {
+    audioEngine.playWhisper();
+    return;
+  }
+
+  const slot = whisperStereoRig.tracks[whisperStereoRig.trackCursor % whisperStereoRig.tracks.length];
+  whisperStereoRig.trackCursor += 1;
+
+  const el = slot.el;
+  slot.startedAt = performance.now();
+  slot.durMs = (el.duration && isFinite(el.duration) && el.duration > 0.5) ? (el.duration * 1000) : 4200;
+  // Чередуем движение: слева направо (-1 -> +1) и справа налево (+1 -> -1)
+  slot.dir = (whisperStereoRig.trackCursor % 2 === 1) ? 1 : -1;
+
+  if (slot.panner && audioEngine.ctx) {
+    const now = audioEngine.ctx.currentTime;
+    const durSec = Math.max(1.8, slot.durMs / 1000);
+    slot.panner.pan.cancelScheduledValues(now);
+    slot.panner.pan.setValueAtTime(-0.95 * slot.dir, now);
+    slot.panner.pan.linearRampToValueAtTime(0.95 * slot.dir, now + durSec);
+  }
+  if (slot.gainNode && audioEngine.ctx) {
+    const now = audioEngine.ctx.currentTime;
+    slot.gainNode.gain.cancelScheduledValues(now);
+    slot.gainNode.gain.setValueAtTime(0.05, now);
+    slot.gainNode.gain.linearRampToValueAtTime(Math.min(1.35, 0.45 + intensity * 0.85), now + 0.6);
+  }
+
+  el.muted = false;
+  el.volume = Math.min(1.0, 0.35 + intensity * 0.65);
+  try { el.currentTime = 0; } catch (e) {}
+  const p = el.play();
+  if (p && typeof p.catch === "function") {
+    p.catch(() => {
+      // Если OGG-файл отсутствует в репозитории или заблокирован — играет процедурный шёпот
+      audioEngine.playWhisper();
+    });
+  }
+}
+
+function stopAllPanningWhispers() {
+  whisperStereoRig.tracks.forEach(t => {
+    try {
+      t.el.pause();
+      t.el.currentTime = 0;
+    } catch (e) {}
+  });
+}
+
+function unlockPsychoAudioElement() {
+  initWhisperStereoTracks();
+  if (!psychoAudioUnlocked) {
+    const mediaList = [psychoBgm, ...whisperStereoRig.tracks.map(t => t.el)].filter(Boolean);
+    mediaList.forEach(m => {
+      try {
+        const prevVol = m.volume;
+        m.volume = 0.001;
+        const p = m.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            if (!psychoState.active) {
+              m.pause();
+              m.currentTime = 0;
+            }
+            m.volume = prevVol || 0.88;
+          }).catch(() => {});
+        }
+      } catch (e) {}
+    });
+    psychoAudioUnlocked = true;
+  }
 }
 
 const psychoState = {
@@ -2328,32 +2444,31 @@ const psychoState = {
   nextFlashAt: 0,
   nextRoomFlickerAt: 0,
   flickerActive: false,
-  breathTimer: null,
-  baseFov: 75
+  lastGlitchRoom: -1,
+  heartTimer: null,
+  baseFov: 42
 };
 
 function resetPsychoTimerForRoom(roomIdx) {
   stopPsychoMode();
-  if (ROOMS[roomIdx] && !ROOMS[roomIdx].solved) {
-    psychoState.roomEnteredAt = performance.now();
-  } else {
-    psychoState.roomEnteredAt = 0;
-  }
+  stopAllPanningWhispers();
+  psychoState.roomEnteredAt = performance.now();
+  whisperStereoRig.nextWhisperAt = 0;
 }
 
 function startPsychoMode(now = performance.now()) {
   if (psychoState.active) return;
   const room = ROOMS[currentRoomIndex];
-  if (!room || room.solved) return;
+  if (!room) return;
 
   psychoState.active = true;
   psychoState.startedAt = now;
-  psychoState.flashAlpha = 0.95;
+  psychoState.flashAlpha = 1.0;
   psychoState.flashInvert = true;
-  psychoState.nextFlashAt = now + 220;
-  psychoState.nextRoomFlickerAt = 0;
+  psychoState.nextFlashAt = now + 90;
+  psychoState.nextRoomFlickerAt = now + 110;
   psychoState.flickerActive = false;
-  psychoState.baseFov = camera.fov;
+  psychoState.baseFov = room.is360EditorRoom ? 75 : 42;
 
   document.body.classList.add("psycho-mode");
 
@@ -2361,27 +2476,26 @@ function startPsychoMode(now = performance.now()) {
   if (psychoBgm) {
     psychoBgm.loop = true;
     psychoBgm.muted = false;
-    psychoBgm.volume = 0.88;
+    psychoBgm.volume = 0.92;
     try { psychoBgm.currentTime = 0; } catch (e) {}
     const p = psychoBgm.play();
     if (p && typeof p.catch === "function") p.catch(() => {});
   }
 
+  // Запускаем громкий стерео-шёпот и учащённый стук сердца (~135 уд/мин)
+  triggerPanningWhisper(1.0);
   if (audioEngine.ctx && audioEngine.enabled) {
     audioEngine.playHeartbeatPulse(1.0);
-    audioEngine.playBreathing();
-    audioEngine.playWhisper();
   }
 
-  if (psychoState.breathTimer) clearInterval(psychoState.breathTimer);
-  psychoState.breathTimer = setInterval(() => {
+  if (psychoState.heartTimer) clearInterval(psychoState.heartTimer);
+  psychoState.heartTimer = setInterval(() => {
     if (document.hidden || !psychoState.active) return;
     if (audioEngine.enabled) {
       audioEngine.playHeartbeatPulse(1.0);
-      if (Math.random() < 0.55) audioEngine.playBreathing();
-      if (Math.random() < 0.45) audioEngine.playStepBehind();
+      if (Math.random() < 0.35) triggerPanningWhisper(1.0);
     }
-  }, 1900);
+  }, 440); // учащённый пульс ~136 уд/мин
 
   spawnShadowEntity(true);
 }
@@ -2394,12 +2508,11 @@ function stopPsychoMode() {
   psychoState.flickerActive = false;
   document.body.classList.remove("psycho-mode");
 
-  if (psychoState.breathTimer) {
-    clearInterval(psychoState.breathTimer);
-    psychoState.breathTimer = null;
+  if (psychoState.heartTimer) {
+    clearInterval(psychoState.heartTimer);
+    psychoState.heartTimer = null;
   }
 
-  // Строго останавливаем psycho.ogg вне режима psycho
   if (psychoBgm) {
     try {
       psychoBgm.pause();
@@ -2407,22 +2520,32 @@ function stopPsychoMode() {
     } catch (e) {}
   }
 
-  // Возвращаем родную текстуру и геометрию текущей комнаты (убираем мелькавшие кадры других локаций)
+  stopAllPanningWhispers();
+
   if (wasActive && ROOMS[currentRoomIndex]) {
     applyRoomTexture(currentRoomIndex, false);
   }
 
-  if (camera && Math.abs(camera.fov - psychoState.baseFov) > 0.2) {
-    camera.fov = psychoState.baseFov || (ROOMS[currentRoomIndex]?.is360EditorRoom ? 75 : 42);
-    camera.updateProjectionMatrix();
+  if (camera) {
+    const restoreFov = (ROOMS[currentRoomIndex] && ROOMS[currentRoomIndex].is360EditorRoom) ? 75 : 42;
+    if (Math.abs(camera.fov - restoreFov) > 0.2) {
+      camera.fov = restoreFov;
+      camera.updateProjectionMatrix();
+    }
   }
 }
 
 function applyTemporaryPsychoRoomGlitch() {
-  // Подменяем только текстуру на сферу/плоскость на долю секунды, не меняя currentRoomIndex
-  const candidates = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(i => roomTextures[i] || proceduralTextureCache[i]);
+  // Резкая галлюцинаторная смена текстуры на другую комнату-видение (без смены currentRoomIndex)
+  const candidates = [];
+  for (let i = 0; i < ROOMS.length; i++) {
+    if (i !== currentRoomIndex && i !== psychoState.lastGlitchRoom && (roomTextures[i] || proceduralTextureCache[i])) {
+      candidates.push(i);
+    }
+  }
   if (candidates.length === 0) return;
   const pickIdx = candidates[Math.floor(Math.random() * candidates.length)];
+  psychoState.lastGlitchRoom = pickIdx;
   const tex = roomTextures[pickIdx] || proceduralTextureCache[pickIdx];
   if (tex) {
     roomPlaneMat.map = tex;
@@ -2435,13 +2558,37 @@ function updatePsychoState(time, dt) {
   const room = ROOMS[currentRoomIndex];
   const introEl = document.getElementById("intro-screen");
   const introOpen = introEl && !introEl.classList.contains("hidden");
-  if (!room || room.solved || transition.active || introOpen || chamberCutscenePlaying) {
+  const modalOpen = Boolean(document.querySelector(".modal-backdrop.open"));
+
+  if (!room || transition.active || introOpen || chamberCutscenePlaying) {
     if (psychoState.active) stopPsychoMode();
     return;
   }
 
+  // Если игрок сидит в модалке загадки — ставим таймер на паузу, чтобы не мешать вводу кода
+  if (!psychoState.active && modalOpen) {
+    psychoState.roomEnteredAt += dt * 16.667;
+    return;
+  }
+
   if (!psychoState.active) {
-    if (psychoState.roomEnteredAt > 0 && (time - psychoState.roomEnteredAt) >= PSYCHO_TRIGGER_DELAY_MS) {
+    if (psychoState.roomEnteredAt <= 0) {
+      psychoState.roomEnteredAt = time;
+    }
+    const waitElapsed = time - psychoState.roomEnteredAt;
+    const leadInStart = PSYCHO_TRIGGER_DELAY_MS - PSYCHO_LEADIN_MS;
+
+    // За 18 секунд до начала psycho запускаем нарастающие стерео-шёпоты (от левого уха к правому)
+    if (waitElapsed >= leadInStart && waitElapsed < PSYCHO_TRIGGER_DELAY_MS) {
+      const leadProgress = (waitElapsed - leadInStart) / PSYCHO_LEADIN_MS; // 0..1
+      if (time >= whisperStereoRig.nextWhisperAt) {
+        triggerPanningWhisper(0.35 + leadProgress * 0.65);
+        // По мере приближения к psycho шёпоты звучат всё чаще
+        whisperStereoRig.nextWhisperAt = time + Math.max(2100, 4800 - leadProgress * 2600);
+      }
+    }
+
+    if (waitElapsed >= PSYCHO_TRIGGER_DELAY_MS) {
       startPsychoMode(time);
     }
     return;
@@ -2449,39 +2596,41 @@ function updatePsychoState(time, dt) {
 
   const elapsedMs = time - psychoState.startedAt;
 
-  // Автоматический выход из режима psycho через 15 секунд; перезапуск таймера через 60 сек, если загадка всё ещё не решена
+  // Автоматический выход из режима psycho через 16 секунд; затем цикл повторяется через 60 сек
   if (elapsedMs >= PSYCHO_DURATION_MS) {
     stopPsychoMode();
     psychoState.roomEnteredAt = time;
+    whisperStereoRig.nextWhisperAt = 0;
     return;
   }
 
-  // Поддерживаем воспроизведение psycho.ogg во время активного psycho (и плавно глушим в последние 1.5 сек)
+  // Поддерживаем воспроизведение psycho.ogg во время активного psycho
   if (psychoBgm && !document.hidden) {
     if (psychoBgm.paused) {
       psychoBgm.play().catch(() => {});
     }
     const remainingMs = PSYCHO_DURATION_MS - elapsedMs;
-    psychoBgm.volume = remainingMs < 1500 ? Math.max(0, (remainingMs / 1500) * 0.88) : 0.88;
+    psychoBgm.volume = remainingMs < 1500 ? Math.max(0, (remainingMs / 1500) * 0.92) : 0.92;
   }
 
   const tSec = elapsedMs * 0.001;
   const inAftermath = elapsedMs >= (PSYCHO_DURATION_MS - PSYCHO_AFTERMATH_MS);
 
-  // 1. Вспышки: резкие в основной фазе и остаточные затухающие при выходе
+  // 1. Стробоскоп: резкие контрастные вспышки негатива/белого/багрового
   if (time >= psychoState.nextFlashAt) {
-    const burst = Math.random() < (inAftermath ? 0.45 : 0.34);
+    const burst = Math.random() < (inAftermath ? 0.42 : 0.52);
     const aftermathFade = inAftermath ? Math.max(0.25, (PSYCHO_DURATION_MS - elapsedMs) / PSYCHO_AFTERMATH_MS) : 1.0;
-    psychoState.flashAlpha = burst ? (0.78 + Math.random() * 0.22) * aftermathFade : 0.0;
-    psychoState.flashInvert = burst && Math.random() < 0.55;
-    psychoState.nextFlashAt = time + (burst ? (75 + Math.random() * 95) : (220 + Math.random() * 520));
+    psychoState.flashAlpha = burst ? (0.82 + Math.random() * 0.18) * aftermathFade : 0.0;
+    psychoState.flashInvert = burst && Math.random() < 0.62;
+    psychoState.nextFlashAt = time + (burst ? (55 + Math.random() * 75) : (120 + Math.random() * 260));
   } else {
-    psychoState.flashAlpha *= Math.pow(0.78, dt);
+    psychoState.flashAlpha *= Math.pow(0.72, dt);
   }
 
-  // 2. Остаточные галлюцинации в виде быстрой смены локаций в последние 4.5 секунды перед выходом
-  if (inAftermath && time >= psychoState.nextRoomFlickerAt) {
-    if (Math.random() < 0.65) {
+  // 2. Резкая галлюцинаторная смена нескольких комнат-видений на протяжении всего режима psycho
+  if (time >= psychoState.nextRoomFlickerAt) {
+    const visionProb = inAftermath ? 0.55 : 0.72;
+    if (Math.random() < visionProb) {
       applyTemporaryPsychoRoomGlitch();
     } else if (psychoState.flickerActive) {
       psychoState.flickerActive = false;
@@ -2491,18 +2640,14 @@ function updatePsychoState(time, dt) {
         roomPlaneMat.needsUpdate = true;
       }
     }
-    psychoState.nextRoomFlickerAt = time + 130 + Math.floor(Math.random() * 140);
+    psychoState.nextRoomFlickerAt = time + (inAftermath ? 150 : 120) + Math.floor(Math.random() * 170);
   }
 
-  // 3. Самостоятельное рыскание камеры и фонарика (ослабевает в фазе выхода)
+  // 3. Гипнотическое плавное покачивание взгляда и фонаря (без судорожной тряски)
   const swayScale = inAftermath ? Math.max(0.15, (PSYCHO_DURATION_MS - elapsedMs) / PSYCHO_AFTERMATH_MS) : 1.0;
   if (!view25D.isDragging && room.is360EditorRoom) {
-    const erraticYaw =
-      (Math.sin(tSec * 0.85) * 28 +
-       Math.cos(tSec * 0.45) * 14) * swayScale;
-    const erraticPitch =
-      (Math.sin(tSec * 0.95) * 7) * swayScale;
-
+    const erraticYaw = (Math.sin(tSec * 0.9) * 26 + Math.cos(tSec * 0.48) * 14) * swayScale;
+    const erraticPitch = (Math.sin(tSec * 1.05) * 7) * swayScale;
     view25D.targetLon = 180 + erraticYaw;
     view25D.targetLat = erraticPitch;
     clamp25DAngles();
@@ -2510,18 +2655,18 @@ function updatePsychoState(time, dt) {
 
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const sweepX = w * (0.5 + Math.sin(tSec * 1.05) * 0.26 * swayScale);
-  const sweepY = h * (0.5 + Math.cos(tSec * 0.82) * 0.16 * swayScale);
-  pointer.targetX += (sweepX - pointer.targetX) * (1 - Math.pow(1 - 0.06, dt));
-  pointer.targetY += (sweepY - pointer.targetY) * (1 - Math.pow(1 - 0.06, dt));
+  const sweepX = w * (0.5 + Math.sin(tSec * 1.15) * 0.28 * swayScale);
+  const sweepY = h * (0.5 + Math.cos(tSec * 0.88) * 0.18 * swayScale);
+  pointer.targetX += (sweepX - pointer.targetX) * (1 - Math.pow(1 - 0.07, dt));
+  pointer.targetY += (sweepY - pointer.targetY) * (1 - Math.pow(1 - 0.07, dt));
 
-  // 4. Плавное сужение/дыхание угла обзора (FOV) с возвратом к базовому FOV локации (42° для 2.5D, 75° для 360°)
+  // 4. Глубокое дыхание угла обзора (FOV) под формат текущей комнаты (42° для 2.5D, 75° для 360°)
   const baseFov = room.is360EditorRoom ? 75 : 42;
   const fovDrop = room.is360EditorRoom ? 11 : 5.5;
   const targetFov = inAftermath
     ? (baseFov - fovDrop * swayScale + Math.sin(tSec * 1.8) * 1.5 * swayScale)
-    : (baseFov - fovDrop + Math.sin(tSec * 1.5) * 2.4);
-  camera.fov += (targetFov - camera.fov) * (1 - Math.pow(1 - 0.08, dt));
+    : (baseFov - fovDrop + Math.sin(tSec * 1.6) * 2.5);
+  camera.fov += (targetFov - camera.fov) * (1 - Math.pow(1 - 0.09, dt));
   camera.updateProjectionMatrix();
 }
 
@@ -2627,40 +2772,43 @@ function animate(time) {
       const c = entData.corners[i];
       const anc = c.anchor;
 
-      // Позиционируем угловой сгусток в 2.5D или по краям поля зрения в 360°
+      // Позиционируем тень строго в углах видимой сцены (и в 3D-углах панорамы для Сектора 10)
       if (room && room.is360EditorRoom) {
-        const yawOffset = (anc.nx - 0.5) * 56;
-        const pitchOffset = (0.5 - anc.ny) * 34;
-        const yawRad = THREE.MathUtils.degToRad(view25D.lon + yawOffset);
-        const pitchRad = THREE.MathUtils.degToRad(view25D.lat + pitchOffset);
-        const r = 14.5;
+        const wSpot = SECTOR10_WORLD_SHADOWS[i] || SECTOR10_WORLD_SHADOWS[0];
+        const phi = THREE.MathUtils.degToRad(90 - wSpot.lat);
+        const theta = THREE.MathUtils.degToRad(wSpot.lon);
+        const r = 15.0;
         c.mesh.position.set(
-          camera.position.x + r * Math.sin(Math.PI * 0.5 - pitchRad) * Math.cos(yawRad),
-          camera.position.y + r * Math.cos(Math.PI * 0.5 - pitchRad),
-          camera.position.z + r * Math.sin(Math.PI * 0.5 - pitchRad) * Math.sin(yawRad)
+          r * Math.sin(phi) * Math.cos(theta),
+          r * Math.cos(phi),
+          r * Math.sin(phi) * Math.sin(theta)
         );
         c.mesh.lookAt(camera.position);
-        c.mesh.scale.set(1.15, 1.15, 1.15);
+        const s360 = wSpot.scale || 1.35;
+        c.mesh.scale.set(s360, s360, 1);
+        c.uniforms.uDir.value.set(wSpot.dirX, wSpot.dirY);
+      } else if (anc.isViewportCorner) {
+        // Всегда точно в 4 углах видимого экрана (работает и на десктопе 16:9, и на вертикальном телефоне)
+        const cx = anc.vx * viewW + camX * 0.35;
+        const cy = anc.vy * viewH + camY * 0.35;
+        const sc = Math.min(viewW, viewH) * 0.145;
+        c.mesh.position.set(cx, cy, 0.45);
+        c.mesh.rotation.set(0, 0, 0);
+        c.mesh.scale.set(sc, sc, 1);
       } else {
+        // 5-й очаг — в самой тёмной нише/проёме внутри локации
         const cx = (anc.nx - 0.5) * planeW;
         const cy = (0.5 - anc.ny) * planeH;
-        const sc = planeH * 0.145;
-        c.mesh.position.set(cx, cy, 0.45);
+        const sc = Math.min(viewW, viewH) * 0.135;
+        c.mesh.position.set(cx, cy, 0.42);
         c.mesh.rotation.set(0, 0, 0);
         c.mesh.scale.set(sc, sc, 1);
       }
 
-      // Экранные координаты центра угла (для 360° проецируем 3D-позицию меша)
-      let screenX, screenY;
-      if (room && room.is360EditorRoom) {
-        const wp = c.mesh.position.clone().project(camera);
-        screenX = (wp.x * 0.5 + 0.5) * w;
-        screenY = (-wp.y * 0.5 + 0.5) * h;
-      } else {
-        const sp = projectRoomNormToScreen(anc.nx, anc.ny, w, h);
-        screenX = sp.x;
-        screenY = sp.y;
-      }
+      // Проецируем реальную 3D-позицию центра тени в экранные координаты для точной проверки луча фонаря
+      const wp = c.mesh.position.clone().project(camera);
+      const screenX = (wp.x * 0.5 + 0.5) * w;
+      const screenY = (-wp.y * 0.5 + 0.5) * h;
 
       const distToBeam = Math.hypot(pointer.x - screenX, pointer.y - screenY);
       const litByFlashlight = flashlightOn && (distToBeam < beamRadiusPx);
@@ -3089,7 +3237,7 @@ window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (k === "f" || k === "а") document.getElementById("btn-toggle-flashlight").click();
   if (IS_DEBUG_MODE && (k === "h" || k === "р")) triggerHallucinationNow();
-  if (IS_DEBUG_MODE && (k === "p" || k === "з")) { startPsychoMode(); }
+  if (k === "p" || k === "з") { startPsychoMode(); }
   if (e.key === "Escape") {
     document.querySelectorAll(".modal-backdrop.open").forEach(m => closeModalEl(m));
   }
@@ -3689,6 +3837,7 @@ document.getElementById("btn-enter-house").addEventListener("click", () => {
   resizeAll();
   unlockPsychoAudioElement();
   resetPsychoTimerForRoom(currentRoomIndex);
+  psychoState.roomEnteredAt = performance.now();
   setTimeout(() => { spawnShadowEntity(true); audioEngine.playWallScratching(); }, 600);
 });
 
@@ -3790,6 +3939,7 @@ document.addEventListener("visibilitychange", () => {
     editor360ActiveObjects.forEach(o => { if (o.video && !o.video.paused) o.video.pause(); });
     if (chamberCutsceneVideo && !chamberCutsceneVideo.paused) chamberCutsceneVideo.pause();
     if (psychoBgm && !psychoBgm.paused) psychoBgm.pause();
+    stopAllPanningWhispers();
   } else {
     handleTabBlurAudio(false);
     syncTapeVideo();
