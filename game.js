@@ -21,12 +21,12 @@ const ROOMS = [
     desc: "Сырые обои отслаиваются от гнилой штукатурки. На гниющем полу брошены мокрые домашние тапочки, рядом — ржавый бобинный диктофон.",
     portal: { x: 0.62, y: 0.48, label: "Проём в Gallery" },
     artifact: { x: 0.41, y: 0.42, label: "Катушечный диктофон" },
-    clueProp: { x: 0.64, y: 0.78, label: "Мокрые тапочки у порога", clueText: "Часть 1/2 частоты: +42 Гц (базовый тон 400 Гц на раме в Gallery)" },
+    clueProp: { x: 0.64, y: 0.78, label: "Мокрые тапочки у порога", clueText: "Под подошвой влажная биркa с поправкой частоты (+42 Гц). Основная отметка шкалы оставлена в Gallery." },
     shadowSpots: [{ x: 0.59, y: 0.52, scale: 1.05 }, { x: 0.67, y: 0.55, scale: 0.90 }],
     palette: { wall: "#18201b", floor: "#0d110e", light: "#6c8074" },
     reverbDecay: 3.5, solved: false, solvedOnce: false, tapePlaying: false, tapeFinished: false,
-    puzzleTitle: "Бобинный диктофон «ЭХО-4» (2-составный)",
-    puzzleDesc: "Шаг 1: осмотрите мокрые тапочки у порога (добавка +42 Гц). Шаг 2: сверьте базовую отметку 400 Гц в Gallery и выставьте итоговую частоту.",
+    puzzleTitle: "Бобинный диктофон «ЭХО-4»",
+    puzzleDesc: "Осмотрите мокрые тапочки у порога и пометки на рамах в Gallery, чтобы сложить базовый тон и поправку частоты тонвала.",
     puzzleType: "frequency", targetFreq: 442
   },
   {
@@ -35,12 +35,12 @@ const ROOMS = [
     desc: "Вытянутая анфилада с облезлыми стенами, осколками рамок и тяжёлыми цепями.",
     portal: { x: 0.50, y: 0.46, label: "Подъём в Attic" },
     artifact: { x: 0.31, y: 0.44, label: "Узел с кодовым замком" },
-    clueProp: { x: 0.68, y: 0.52, label: "Осколок разбитой рамки", clueText: "Знаки I и IV на осколке рамки; знаки VII и IX — на заляпанной простыне в Attic (400 Гц — метка плёнки)" },
+    clueProp: { x: 0.68, y: 0.52, label: "Осколок разбитой рамки", clueText: "На тыльной стороне багета выцарапаны первые два римских знака; продолжение ищите на тканях чердака в Attic." },
     shadowSpots: [{ x: 0.45, y: 0.52, scale: 0.85 }, { x: 0.55, y: 0.50, scale: 0.92 }],
     palette: { wall: "#1c221b", floor: "#121510", light: "#7a8c76" },
     reverbDecay: 4.0, solved: false, solvedOnce: false,
-    puzzleTitle: "Четырёхдисковый замок смотрителя (2-составный)",
-    puzzleDesc: "Первая пара римских знаков (I, IV) спрятана на осколке рамки здесь, вторая пара (VII, IX) — на заляпанной простыне в Attic.",
+    puzzleTitle: "Четырёхдисковый замок смотрителя",
+    puzzleDesc: "Первая пара римских знаков скрыта на осколке рамки в галерее, вторая пара — среди вещей на чердаке в Attic.",
     puzzleType: "roman_code", targetCode: ["I", "IV", "VII", "IX"]
   },
   {
@@ -49,12 +49,12 @@ const ROOMS = [
     desc: "Под гниющими стропилами стоят сундуки и мебель под заляпанными простынями и старыми пледами.",
     portal: { x: 0.50, y: 0.45, label: "Люк в Surgeryroom" },
     artifact: { x: 0.14, y: 0.72, label: "Кованый сундук с противовесами" },
-    clueProp: { x: 0.52, y: 0.58, label: "Заляпанный плед на кресле", clueText: "Знаки VII и IX для Gallery; для весов: на пледе вышито «6 кг слева», а в Surgeryroom на бутылке — «6 кг справа»" },
+    clueProp: { x: 0.52, y: 0.58, label: "Заляпанный плед на кресле", clueText: "На подкладке пледа видны недостающие римские знаки для Gallery и отметка левой чаши; нагрузку правой чаши ищите в Surgeryroom." },
     shadowSpots: [{ x: 0.42, y: 0.48, scale: 0.82 }, { x: 0.73, y: 0.50, scale: 0.95 }],
     palette: { wall: "#211c16", floor: "#14110d", light: "#9c896e" },
     reverbDecay: 3.2, solved: false, solvedOnce: false,
-    puzzleTitle: "Рычажные весы чердачного люка (2-составный)",
-    puzzleDesc: "Левая чаша (6 кг) указана на заляпанном пледе здесь, а правая (6 кг) — на этикетке бутылки в Surgeryroom.",
+    puzzleTitle: "Рычажные весы чердачного люка",
+    puzzleDesc: "Уравновесьте левую и правую чаши, сопоставив метку на заляпанном пледе здесь и этикетку склянки в Surgeryroom.",
     puzzleType: "weights"
   },
   {
@@ -63,12 +63,12 @@ const ROOMS = [
     desc: "Потрескавшийся кафель, пустые склянки и бутылки, ржавые ширмы и операционный стол.",
     portal: { x: 0.64, y: 0.49, label: "Гермошлюз в Bunker" },
     artifact: { x: 0.48, y: 0.54, label: "Хирургический стол и дозатор" },
-    clueProp: { x: 0.24, y: 0.64, label: "Мутная бутылка с осадком", clueText: "Правая чаша весов Attic = 6 кг; для дозатора: колба А = 3 (здесь), колба B = 1 (на оборванном проводе в Bunker)" },
+    clueProp: { x: 0.24, y: 0.64, label: "Мутная бутылка с осадком", clueText: "На этикетке указана мера для весов чердака и объём первой колбы дозатора; вторую дозу ищите на проводке в Bunker." },
     shadowSpots: [{ x: 0.26, y: 0.53, scale: 1.02 }, { x: 0.64, y: 0.51, scale: 0.88 }],
     palette: { wall: "#172420", floor: "#0e1412", light: "#779c8e" },
     reverbDecay: 4.5, solved: false, solvedOnce: false,
-    puzzleTitle: "Дозатор инфузионной стойки №9 (2-составный)",
-    puzzleDesc: "Доза колбы А = 3 читается на склянке/кафеле здесь, а доза колбы B = 1 привязана к оборванному проводу в Bunker.",
+    puzzleTitle: "Дозатор инфузионной стойки №9",
+    puzzleDesc: "Объём первой колбы отмечен на бутылке в операционной, а значение второй колбы привязано к оборванному кабелю в Bunker.",
     puzzleType: "dosage", targetA: 3, targetB: 1
   },
   {
@@ -77,15 +77,15 @@ const ROOMS = [
     desc: "Массивная ржавая гермодверь, оборванные провода, аварийный маяк и полевой телефон.",
     portal: { x: 0.90, y: 0.52, label: "Секретный шлюз: Архив" },
     artifact: { x: 0.33, y: 0.56, label: "Полевой телефон и гермовентиль" },
-    clueProp: { x: 0.64, y: 0.38, label: "Оборванный провод под потолком", clueText: "Колба B = 1; обороты штурвала: первые 3 поворота вправо (R, R, R) здесь, последние 2 влево (L, L) — на заклинившем ключе в Archive" },
+    clueProp: { x: 0.64, y: 0.38, label: "Оборванный провод под потолком", clueText: "На бирке кабеля записана доза для операционной и первые три поворота штурвала вправо; завершение серии спрятано в Archive." },
     shadowSpots: [{ x: 0.87, y: 0.54, scale: 0.96 }, { x: 0.76, y: 0.55, scale: 0.85 }],
     palette: { wall: "#1b1917", floor: "#0f0d0c", light: "#c93b2b" },
     reverbDecay: 5.2, solved: false, solvedOnce: false,
-    puzzleTitle: "Штурвал гермошлюза и передатчик (2-составный)",
-    puzzleDesc: "Начало серии (R, R, R) у штурвала здесь, завершение (L, L) — на ржавом ключе у затопленного стеллажа в Archive.",
+    puzzleTitle: "Штурвал гермошлюза и передатчик",
+    puzzleDesc: "Начало последовательности оборотов отмечено у штурвала в бункере, а последние два поворота — на ржавом ключе в Archive.",
     puzzleType: "valve", targetSequence: ["R", "R", "R", "L", "L"]
   },
-  /* ==== 4 СЕКРЕТНЫЕ КОМНАТЫ (2- И 3-СОСТАВНЫЕ КВЕСТЫ ПОСЛЕ ПРОХОЖДЕНИЯ 1–5) ==== */
+  /* ==== 4 СЕКРЕТНЫЕ КОМНАТЫ ==== */
   {
     id: 5, code: "СЕКРЕТ 01 // ARCHIVE", fileName: "Archive_secret1.jpg",
     isSecret: true,
@@ -93,12 +93,12 @@ const ROOMS = [
     desc: "Полузатопленное хранилище дел № 404. У стеллажа — ржавый ключ и всплывшие папки, а на сырой штукатурке справа процарапано предостережение.",
     portal: { x: 0.50, y: 0.46, label: "Проход в Тайник II: Котельная" },
     artifact: { x: 0.78, y: 0.56, label: "Водомерный замок стеллажа" },
-    clueProp: { x: 0.22, y: 0.64, label: "Ржавый ключ в всплывших бумагах", clueText: "Финал штурвала Bunker: L, L; ключ к архиву: первое слово «НЕ» на всплывшей папке, второе «СМОТРИ» — на стене" },
+    clueProp: { x: 0.22, y: 0.64, label: "Ржавый ключ в всплывших бумагах", clueText: "На бирке ключа указаны финальные повороты штурвала бункера и первое слово архивного запрета; второе слово процарапано на стене над водой." },
     shadowSpots: [{ x: 0.48, y: 0.50, scale: 0.95 }, { x: 0.25, y: 0.54, scale: 0.88 }],
     palette: { wall: "#141d17", floor: "#080d0a", light: "#658f74" },
     reverbDecay: 5.4, solved: false, solvedOnce: false,
-    puzzleTitle: "Шифр затопленного архива (2-составный)",
-    puzzleDesc: "Сложите два слова: «НЕ» (отметка на бумагах у ржавого ключа) и «СМОТРИ» (на сырой стене над водой).",
+    puzzleTitle: "Шифр затопленного архива",
+    puzzleDesc: "Соедините два слова предостережения: первое сохранилось на всплывших бумагах у ключа, второе процарапано на стене над водой.",
     puzzleType: "text_code",
     placeholder: "Два слова со стены...",
     targetWord: "НЕ СМОТРИ"
@@ -111,12 +111,12 @@ const ROOMS = [
     desc: "Чёрная от копоти топка со старыми манометрами и лопнувшими стеклянными колбами в золе.",
     portal: { x: 0.68, y: 0.46, label: "Лаз в Тайник III: Камера маятника" },
     artifact: { x: 0.34, y: 0.54, label: "Топочный засов котла" },
-    clueProp: { x: 0.56, y: 0.74, label: "Лопнувшая склянка в золе", clueText: "3-составный код: [6] на горлышке склянки здесь, [1] на оборванном проводе в Bunker, [8] в золе перед топкой" },
+    clueProp: { x: 0.56, y: 0.74, label: "Лопнувшая склянка в золе", clueText: "Первая цифра выжжена на горлышке склянки, вторую ищите на кабеле в Bunker, третья прочерчена в золе перед топкой." },
     shadowSpots: [{ x: 0.66, y: 0.52, scale: 1.0 }, { x: 0.82, y: 0.54, scale: 0.9 }],
     palette: { wall: "#1f1712", floor: "#0d0907", light: "#c27838" },
     reverbDecay: 4.8, solved: false, solvedOnce: false,
-    puzzleTitle: "Термозамок топочной дверцы (3-составный)",
-    puzzleDesc: "Соберите 3 цифры: [6] на лопнувшей склянке в котельной, [1] на проводе в Bunker и [8] в золе перед топкой.",
+    puzzleTitle: "Термозамок топочной дверцы",
+    puzzleDesc: "Соберите трёхзначный шифр из трёх мест: метки на склянке в котельной, бирки провода в Bunker и следа в золе у топки.",
     puzzleType: "pin_digits",
     targetPin: [6, 1, 8]
   },
@@ -128,12 +128,12 @@ const ROOMS = [
     desc: "Сырой каземат с ржавыми кандалами, порванными ремнями и четырьмя римскими знаками на каменной плите пола.",
     portal: { x: 0.54, y: 0.45, label: "Переход в Тайник IV: Зеркальный изолятор" },
     artifact: { x: 0.16, y: 0.46, label: "Цепной стопор маятника" },
-    clueProp: { x: 0.74, y: 0.66, label: "Порванный кожаный ремень у стены", clueText: "3-составный ключ: [I, III] на ремне и кандалах здесь, [IX] на осколке рамки в Gallery, [X] под лезвием маятника" },
+    clueProp: { x: 0.74, y: 0.66, label: "Порванный кожаный ремень у стены", clueText: "На коже тиснено начало ряда (I, III), следующий знак сверяется с осколком рамки в Gallery, последний выбит на плите под маятником." },
     shadowSpots: [{ x: 0.55, y: 0.52, scale: 0.96 }, { x: 0.84, y: 0.54, scale: 0.88 }],
     palette: { wall: "#1c2019", floor: "#0d100c", light: "#85967e" },
     reverbDecay: 5.6, solved: false, solvedOnce: false,
-    puzzleTitle: "Римский замок каземата (3-составный)",
-    puzzleDesc: "Соберите 4 знака из 3 источников: [I, III] на порванном ремне у стены, [IX] на рамке в Gallery и [X] на плите под маятником.",
+    puzzleTitle: "Римский замок каземата",
+    puzzleDesc: "Восстановите четыре римских знака по тиснению на порванном ремне, метке на рамке в Gallery и плите под лезвием маятника.",
     puzzleType: "roman_code_extended",
     targetCode: ["I", "III", "IX", "X"]
   },
@@ -141,15 +141,15 @@ const ROOMS = [
     id: 8, code: "СЕКРЕТ 04 // MIRROROOM", fileName: "Mirroroom_secret1.jpg",
     isSecret: true,
     title: "Тайник IV: Зеркальный изолятор",
-    desc: "Круглая камера с треснувшими зеркалами, ржавой клеткой, грязными тапочками у порога и двумя цифрами в проломе потолка.",
+    desc: "Круглая камера с треснувшими зеркалами, ржавой клеткой, грязными тапочками у порога и отметками в проломе потолка.",
     portal: { x: 0.62, y: 0.48, label: "Спуск в Процедурную аномалию" },
     artifact: { x: 0.62, y: 0.55, label: "Засов заколоченной двери" },
-    clueProp: { x: 0.36, y: 0.76, label: "Осколок зеркала у ржавой клетки", clueText: "2-составный шифр: [9] в проломе потолка, [4] в отражении осколка зеркала у клетки" },
+    clueProp: { x: 0.36, y: 0.76, label: "Осколок зеркала у ржавой клетки", clueText: "В проломе потолка нацарапана первая цифра кода, а в трещине осколка зеркала у клетки отражается вторая." },
     shadowSpots: [{ x: 0.28, y: 0.52, scale: 0.92 }, { x: 0.80, y: 0.52, scale: 0.92 }],
     palette: { wall: "#1c1c18", floor: "#0d0c0a", light: "#b59d78" },
     reverbDecay: 5.0, solved: false, solvedOnce: false,
-    puzzleTitle: "Зеркальный шифр изолятора (2-составный)",
-    puzzleDesc: "Первая цифра [9] видна в проломе потолка, вторая [4] — в осколке зеркала у ржавой клетки.",
+    puzzleTitle: "Зеркальный шифр изолятора",
+    puzzleDesc: "Осмотрите пролом в потолке и отражение в осколке зеркала у ржавой клетки, чтобы восстановить двузначный код.",
     puzzleType: "pin_digits",
     targetPin: [9, 4]
   },
@@ -182,7 +182,7 @@ const ROOMS = [
     palette: { wall: "#161a18", floor: "#0a0c0b", light: "#8f3222" },
     reverbDecay: 5.8, solved: false, solvedOnce: false,
     puzzleTitle: "Релейный замок заброшенной комнаты",
-    puzzleDesc: "Осмотрите искрящую проводку и стены этой 360°-комнаты, чтобы подобрать трёхзначный код (4 - 0 - 9).",
+    puzzleDesc: "Осмотрите искрящую проводку, проёмы и стены этой 360°-комнаты, чтобы восстановить трёхзначный релейный код.",
     puzzleType: "pin_digits",
     targetPin: [4, 0, 9]
   }
@@ -297,8 +297,8 @@ function isRoomAccessible(targetIdx) {
     });
   } catch (e) {}
 
-  // Общее время загрузки прелоадера — ровно 15 секунд (13.4с прогресс + 1.6с плавное затемнение)
-  const totalDurationMs = 13400;
+  // Общее время загрузки прелоадера — ровно 10 секунд, затем медленное затемнение и проявление названия
+  const totalDurationMs = 10000;
   const startMs = performance.now();
   let currentPct = 0;
   let finished = false;
@@ -337,7 +337,10 @@ function isRoomAccessible(targetIdx) {
     }
 
     preloaderEl.classList.add("done");
-    if (introEl) introEl.classList.remove("hidden");
+    // Даём прелоадеру уйти в темноту, затем медленно проявляем экран названия игры
+    setTimeout(() => {
+      if (introEl) introEl.classList.remove("hidden");
+    }, 650);
     try {
       if (typeof armAndLoadIntroBgm === "function") armAndLoadIntroBgm();
       if (typeof startIntroProceduralLayer === "function") startIntroProceduralLayer();
@@ -355,7 +358,7 @@ function isRoomAccessible(targetIdx) {
         try { preloaderVid.pause(); } catch (e) {}
       }
       preloaderEl.style.display = "none";
-    }, 1600);
+    }, 2650);
   }
 
   const tickTimer = setInterval(() => {
@@ -961,55 +964,7 @@ scene.add(spotLight.target);
 const roomPlaneGeo = new THREE.PlaneGeometry(16, 9);
 const roomSphereGeo = new THREE.SphereGeometry(28, 64, 40);
 roomSphereGeo.scale(-1, 1, 1);
-const roomPlaneMat = new THREE.ShaderMaterial({
-  uniforms: {
-    uMap: { value: null },
-    uTime: { value: 0 },
-    uWallBreathe: { value: 0.0 }, // 0..1 — дыхание и сползание обоев/штукатурки
-    uIs360: { value: 0.0 }
-  },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform sampler2D uMap;
-    uniform float uTime;
-    uniform float uWallBreathe;
-    uniform float uIs360;
-    varying vec2 vUv;
-
-    void main() {
-      vec2 uv = vUv;
-      if (uWallBreathe > 0.005) {
-        // Низкочастотное «дыхание» стен и медленное оплывание штукатурки вниз (без резкой тряски)
-        float distCenter = length(uv - vec2(0.5, 0.5));
-        float radialWave = sin(distCenter * 10.0 - uTime * 1.45) * 0.0045 * uWallBreathe;
-        float wallDripping = sin(uv.x * 16.0 + uTime * 0.65) * cos(uv.y * 9.0 - uTime * 0.4) * 0.005 * uWallBreathe;
-        float meltDown = smoothstep(0.15, 0.95, 1.0 - uv.y) * (0.006 + 0.004 * sin(uTime * 0.9 + uv.x * 12.0)) * uWallBreathe;
-
-        uv.x += radialWave + wallDripping;
-        uv.y += radialWave * 0.8 + meltDown;
-
-        if (uIs360 > 0.5) {
-          uv.x = fract(uv.x);
-          uv.y = clamp(uv.y, 0.002, 0.998);
-        } else {
-          uv = clamp(uv, 0.002, 0.998);
-        }
-      }
-      vec4 texColor = texture2D(uMap, uv);
-      gl_FragColor = texColor;
-    }
-  `
-});
-Object.defineProperty(roomPlaneMat, "map", {
-  get() { return this.uniforms.uMap.value; },
-  set(v) { this.uniforms.uMap.value = v; }
-});
+const roomPlaneMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const roomMesh = new THREE.Mesh(roomPlaneGeo, roomPlaneMat);
 scene.add(roomMesh);
 
@@ -1784,7 +1739,6 @@ function createProceduralTexture(room) {
     mg.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = mg; g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.fill();
   }
-  drawFallbackHint(g, room);
   const tex = new THREE.CanvasTexture(c);
   tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = false; tex.needsUpdate = true;
@@ -1905,9 +1859,6 @@ function applyRoomTexture(idx, useHallucination = false) {
   const targetGeo = room.is360EditorRoom ? roomSphereGeo : roomPlaneGeo;
   if (roomMesh.geometry !== targetGeo) {
     roomMesh.geometry = targetGeo;
-  }
-  if (roomPlaneMat.uniforms && roomPlaneMat.uniforms.uIs360) {
-    roomPlaneMat.uniforms.uIs360.value = room.is360EditorRoom ? 1.0 : 0.0;
   }
   const desiredFov = room.is360EditorRoom ? 75 : 42;
   if (!psychoState.active && Math.abs(camera.fov - desiredFov) > 0.1) {
@@ -2326,66 +2277,90 @@ const PSYCHO_AFTERMATH_MS    = 3800;
 const psychoBgm = document.getElementById("psycho-bgm");
 let psychoAudioUnlocked = false;
 
-// Стерео-панорамный движок для whispers1.ogg, whispers2.ogg, whispers3.ogg через Web Audio AudioBuffer
+// Полностью рандомный движок для whispers1.ogg, whispers2.ogg, whispers3.ogg + какофония голосов + пасхалка poem.ogg в Taperoom
 const whisperStereoRig = {
   loadingStarted: false,
   buffers: [null, null, null],
   files: ["whispers1.ogg", "whispers2.ogg", "whispers3.ogg"],
+  poemBuffer: null,
+  poemLoading: false,
+  poemPlaying: false,
+  poemNextCheckAt: performance.now() + 14000,
   nextWhisperAt: 0,
-  trackCursor: 0,
+  lastPickedIdx: -1,
   activeSources: []
 };
 
 function initWhisperStereoTracks() {
-  if (whisperStereoRig.loadingStarted) return;
   if (!audioEngine.ctx) audioEngine.init();
   if (!audioEngine.ctx) return;
 
-  whisperStereoRig.loadingStarted = true;
-  whisperStereoRig.files.forEach((url, idx) => {
-    fetch(url)
+  if (!whisperStereoRig.loadingStarted) {
+    whisperStereoRig.loadingStarted = true;
+    whisperStereoRig.files.forEach((url, idx) => {
+      fetch(url)
+        .then(resp => {
+          if (!resp.ok) throw new Error("HTTP " + resp.status);
+          return resp.arrayBuffer();
+        })
+        .then(arrBuf => audioEngine.ctx.decodeAudioData(arrBuf))
+        .then(audioBuf => {
+          whisperStereoRig.buffers[idx] = audioBuf;
+        })
+        .catch(() => {});
+    });
+  }
+
+  if (!whisperStereoRig.poemLoading) {
+    whisperStereoRig.poemLoading = true;
+    fetch("poem.ogg")
       .then(resp => {
         if (!resp.ok) throw new Error("HTTP " + resp.status);
         return resp.arrayBuffer();
       })
       .then(arrBuf => audioEngine.ctx.decodeAudioData(arrBuf))
       .then(audioBuf => {
-        whisperStereoRig.buffers[idx] = audioBuf;
+        whisperStereoRig.poemBuffer = audioBuf;
       })
       .catch(() => {});
-  });
+  }
 }
 
-function triggerPanningWhisper(intensity = 0.85) {
-  if (!audioEngine.ctx) audioEngine.init();
+function playSingleRandomWhisperVoice(intensity = 0.85, forcedIdx = null, delaySec = 0) {
   if (!audioEngine.ctx || !audioEngine.enabled) return;
-  if (audioEngine.ctx.state === "suspended") {
-    audioEngine.ctx.resume().catch(() => {});
-  }
-  initWhisperStereoTracks();
 
-  const idx = whisperStereoRig.trackCursor % 3;
-  whisperStereoRig.trackCursor += 1;
-  const dir = (whisperStereoRig.trackCursor % 2 === 1) ? 1 : -1;
+  // Выбираем случайный трек из 3, стараясь не повторять подряд один и тот же
+  let idx = forcedIdx;
+  if (idx === null || idx < 0 || idx > 2) {
+    const pool = [0, 1, 2].filter(i => i !== whisperStereoRig.lastPickedIdx);
+    idx = pool[Math.floor(Math.random() * pool.length)];
+  }
+  whisperStereoRig.lastPickedIdx = idx;
+
+  // Случайная траектория в ушах: слева направо, справа налево или резкий скачок из стороны в сторону
+  const startPan = (Math.random() * 1.96) - 0.98;
+  const endPan = -startPan * (0.65 + Math.random() * 0.35);
 
   const buf = whisperStereoRig.buffers[idx];
   if (buf) {
     try {
-      const now = audioEngine.ctx.currentTime;
-      const dur = Math.max(1.5, buf.duration);
+      const now = audioEngine.ctx.currentTime + Math.max(0, delaySec);
+      const dur = Math.max(1.4, buf.duration);
 
       const src = audioEngine.ctx.createBufferSource();
       src.buffer = buf;
+      // Лёгкая случайная девиация высоты голоса (0.93..1.07), чтобы голоса звучали по-разному
+      src.playbackRate.setValueAtTime(0.93 + Math.random() * 0.14, now);
 
       const panner = audioEngine.ctx.createStereoPanner();
-      panner.pan.setValueAtTime(-0.98 * dir, now);
-      panner.pan.linearRampToValueAtTime(0.98 * dir, now + dur);
+      panner.pan.setValueAtTime(startPan, now);
+      panner.pan.linearRampToValueAtTime(endPan, now + dur);
 
       const gain = audioEngine.ctx.createGain();
-      const targetVol = Math.min(1.4, 0.55 + intensity * 0.85);
-      gain.gain.setValueAtTime(0.02, now);
-      gain.gain.linearRampToValueAtTime(targetVol, now + Math.min(0.45, dur * 0.2));
-      gain.gain.setValueAtTime(targetVol, Math.max(now + 0.5, now + dur - 0.35));
+      const targetVol = Math.min(1.35, (0.48 + intensity * 0.78) * (0.8 + Math.random() * 0.35));
+      gain.gain.setValueAtTime(0.015, now);
+      gain.gain.linearRampToValueAtTime(targetVol, now + Math.min(0.4, dur * 0.2));
+      gain.gain.setValueAtTime(targetVol, Math.max(now + 0.45, now + dur - 0.35));
       gain.gain.linearRampToValueAtTime(0.001, now + dur);
 
       src.connect(gain);
@@ -2393,7 +2368,7 @@ function triggerPanningWhisper(intensity = 0.85) {
       panner.connect(audioEngine.master || audioEngine.ctx.destination);
       if (audioEngine.convolver) {
         const wetSend = audioEngine.ctx.createGain();
-        wetSend.gain.value = 0.32;
+        wetSend.gain.value = 0.28 + Math.random() * 0.18;
         panner.connect(wetSend);
         wetSend.connect(audioEngine.convolver);
       }
@@ -2422,13 +2397,109 @@ function triggerPanningWhisper(intensity = 0.85) {
   }
 }
 
+// Запускает либо 1 случайный голос, либо микс из 2–3 накладывающихся голосов (какофония в голове)
+function triggerPanningWhisper(intensity = 0.85, forceCacophony = false) {
+  if (!audioEngine.ctx) audioEngine.init();
+  if (!audioEngine.ctx || !audioEngine.enabled) return;
+  if (audioEngine.ctx.state === "suspended") {
+    audioEngine.ctx.resume().catch(() => {});
+  }
+  initWhisperStereoTracks();
+
+  const cacophonyChance = forceCacophony ? 1.0 : (0.35 + intensity * 0.45);
+  if (Math.random() < cacophonyChance) {
+    // Миксуем 2 или 3 разных трека whispers1..3.ogg со смещением по времени и разной панорамой
+    const order = [0, 1, 2].sort(() => Math.random() - 0.5);
+    const voicesCount = (intensity > 0.72 || Math.random() < 0.45) ? 3 : 2;
+    for (let v = 0; v < voicesCount; v++) {
+      const staggerSec = v * (0.25 + Math.random() * 0.95);
+      playSingleRandomWhisperVoice(intensity * (v === 0 ? 1.0 : 0.82), order[v], staggerSec);
+    }
+  } else {
+    playSingleRandomWhisperVoice(intensity, null, 0);
+  }
+}
+
+// Пасхалка: случайное воспроизведение poem.ogg в комнате Taperoom (id === 0)
+function maybeTriggerTaperoomPoemEasterEgg(time) {
+  if (currentRoomIndex !== 0) return;
+  if (whisperStereoRig.poemPlaying || psychoState.active || transition.active) return;
+  const room0 = ROOMS[0];
+  if (room0 && room0.tapePlaying) return;
+  if (!audioEngine.enabled) return;
+
+  if (time < whisperStereoRig.poemNextCheckAt) return;
+  whisperStereoRig.poemNextCheckAt = time + 18000 + Math.floor(Math.random() * 22000);
+
+  // ~35% шанс при каждой проверке в Taperoom
+  if (Math.random() > 0.35) return;
+
+  if (!audioEngine.ctx) audioEngine.init();
+  initWhisperStereoTracks();
+
+  if (whisperStereoRig.poemBuffer && audioEngine.ctx) {
+    try {
+      const now = audioEngine.ctx.currentTime;
+      const dur = Math.max(2.0, whisperStereoRig.poemBuffer.duration);
+      const src = audioEngine.ctx.createBufferSource();
+      src.buffer = whisperStereoRig.poemBuffer;
+
+      const panner = audioEngine.ctx.createStereoPanner();
+      panner.pan.setValueAtTime(-0.35, now);
+      panner.pan.linearRampToValueAtTime(0.35, now + dur);
+
+      const gain = audioEngine.ctx.createGain();
+      gain.gain.setValueAtTime(0.02, now);
+      gain.gain.linearRampToValueAtTime(0.88, now + 0.8);
+      gain.gain.setValueAtTime(0.88, Math.max(now + 1.0, now + dur - 1.0));
+      gain.gain.linearRampToValueAtTime(0.001, now + dur);
+
+      src.connect(gain);
+      gain.connect(panner);
+      panner.connect(audioEngine.master || audioEngine.ctx.destination);
+      if (audioEngine.convolver) {
+        const wet = audioEngine.ctx.createGain();
+        wet.gain.value = 0.35;
+        panner.connect(wet);
+        wet.connect(audioEngine.convolver);
+      }
+
+      whisperStereoRig.poemPlaying = true;
+      src.onended = () => {
+        whisperStereoRig.poemPlaying = false;
+        const pos = whisperStereoRig.activeSources.indexOf(src);
+        if (pos !== -1) whisperStereoRig.activeSources.splice(pos, 1);
+      };
+      whisperStereoRig.activeSources.push(src);
+      src.start(now);
+      return;
+    } catch (e) {
+      whisperStereoRig.poemPlaying = false;
+    }
+  }
+
+  const poemEl = document.getElementById("poem-easter-egg");
+  if (poemEl) {
+    poemEl.muted = false;
+    poemEl.volume = 0.78;
+    try { poemEl.currentTime = 0; } catch (e) {}
+    whisperStereoRig.poemPlaying = true;
+    poemEl.onended = () => { whisperStereoRig.poemPlaying = false; };
+    const p = poemEl.play();
+    if (p && typeof p.catch === "function") {
+      p.catch(() => { whisperStereoRig.poemPlaying = false; });
+    }
+  }
+}
+
 function stopAllPanningWhispers() {
+  whisperStereoRig.poemPlaying = false;
   while (whisperStereoRig.activeSources.length > 0) {
     const src = whisperStereoRig.activeSources.pop();
     try { src.stop(); } catch (e) {}
   }
-  [1, 2, 3].forEach(n => {
-    const el = document.getElementById(`whisper-${n}`);
+  ["whisper-1", "whisper-2", "whisper-3", "poem-easter-egg"].forEach(id => {
+    const el = document.getElementById(id);
     if (el) {
       try { el.pause(); el.currentTime = 0; } catch (e) {}
     }
@@ -2503,8 +2574,8 @@ function scheduleNextPsychoStage(now = performance.now(), afterFakeout = false) 
 function beginFakeoutWhisperStage(now) {
   psychoState.stage = "fakeout";
   psychoState.stageStartedAt = now;
-  // Шёпот звучит 4.5–8.5 секунд, а затем обрывается на полуслове
-  psychoState.stageEndsAt = now + 4500 + Math.floor(Math.random() * 4000);
+  // Случайная длительность «обманки» от 2.2 до 9.5 секунд — каждый раз разная
+  psychoState.stageEndsAt = now + 2200 + Math.floor(Math.random() * 7300);
   whisperStereoRig.nextWhisperAt = now;
 }
 
@@ -2675,7 +2746,7 @@ function updatePsychoState(time, dt) {
 
       if (time >= whisperStereoRig.nextWhisperAt) {
         triggerPanningWhisper(0.45 + prog * 0.50);
-        whisperStereoRig.nextWhisperAt = time + 2300 + Math.floor(Math.random() * 1100);
+        whisperStereoRig.nextWhisperAt = time + 1200 + Math.floor(Math.random() * 2400);
       }
 
       if (time >= psychoState.stageEndsAt) {
@@ -2846,22 +2917,12 @@ function updateHorrorAnomalies(time, dt, w, h, room) {
     peripheralObserver.active = false;
     peripheralObserver.alpha = 0;
     uvFlashlightAnomaly.mode = "normal";
-    if (roomPlaneMat.uniforms && roomPlaneMat.uniforms.uWallBreathe) {
-      roomPlaneMat.uniforms.uWallBreathe.value = 0;
-    }
     return;
   }
-
-  // --- 5. ДЫХАНИЕ СТЕН И ОПЛЫВАНИЕ ШТУКАТУРКИ ---
   const prePsychoRatio = psychoState.tensionLevel || 0;
   const targetBreathe = psychoState.active
     ? 1.0
     : Math.max(terror > 0.55 ? (terror - 0.55) * 1.4 : 0, prePsychoRatio * 0.85);
-  if (roomPlaneMat.uniforms && roomPlaneMat.uniforms.uWallBreathe) {
-    const curB = roomPlaneMat.uniforms.uWallBreathe.value;
-    roomPlaneMat.uniforms.uWallBreathe.value = curB + (targetBreathe - curB) * (1 - Math.pow(1 - 0.06, dt));
-    roomPlaneMat.uniforms.uTime.value = time * 0.001;
-  }
 
   // --- 1. ЛОЖНЫЙ СПЕКТР ФОНАРЯ (УФ / БОЛЕЗНЕННО-ЯНТАРНЫЙ) ---
   if (psychoState.active) {
@@ -3304,6 +3365,7 @@ function animate(time) {
 
 
   updateHorrorAnomalies(time, dt, w, h, room);
+  maybeTriggerTaperoomPoemEasterEgg(time);
   updatePsychoState(time, dt);
   updateHallucinationSystem(time);
   updateDiscoveryTicks(w, h);
