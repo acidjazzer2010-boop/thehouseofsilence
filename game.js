@@ -336,29 +336,32 @@ function isRoomAccessible(targetIdx) {
       }, 90);
     }
 
+    // 1. Очень медленно затемняем прелоадер (3.8 секунды)
     preloaderEl.classList.add("done");
-    // Даём прелоадеру уйти в темноту, затем медленно проявляем экран названия игры
+
+    // 2. Через 2.2 секунды (когда экран уже глубоко в темноте) начинаем очень медленно проявлять название игры (4.4 секунды)
     setTimeout(() => {
       if (introEl) introEl.classList.remove("hidden");
-    }, 650);
-    try {
-      if (typeof armAndLoadIntroBgm === "function") armAndLoadIntroBgm();
-      if (typeof startIntroProceduralLayer === "function") startIntroProceduralLayer();
-      const b = document.getElementById("intro-bgm");
-      if (b) {
-        b.preload = "auto";
-        b.volume = 0.65;
-        const p = b.play();
-        if (p && typeof p.catch === "function") p.catch(() => {});
-      }
-    } catch (e) {}
+      try {
+        if (typeof armAndLoadIntroBgm === "function") armAndLoadIntroBgm();
+        if (typeof startIntroProceduralLayer === "function") startIntroProceduralLayer();
+        const b = document.getElementById("intro-bgm");
+        if (b) {
+          b.preload = "auto";
+          b.volume = 0.65;
+          const p = b.play();
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        }
+      } catch (e) {}
+    }, 2200);
 
+    // 3. Полностью останавливаем и скрываем слой прелоадера после завершения 3.8с затухания
     setTimeout(() => {
       if (preloaderVid && !preloaderVid.paused) {
         try { preloaderVid.pause(); } catch (e) {}
       }
       preloaderEl.style.display = "none";
-    }, 2650);
+    }, 3900);
   }
 
   const tickTimer = setInterval(() => {
@@ -385,7 +388,7 @@ class DarkAmbientAudio {
     this.ambientBuffer = null; this.crackleBuffer = null;
     this.scheduler = null; this.heartbeatTimer = null;
     this._irCache = new Map();
-    this.activeVoices = 0; this.maxVoices = 8;
+    this.activeVoices = 0; this.maxVoices = 5;
   }
   init() {
     if (this.ctx) return;
@@ -394,14 +397,14 @@ class DarkAmbientAudio {
     this.ctx = new AudioCtx();
     // Мягкий компрессор защищает от жёстких пиков после увеличения громкости на +50%
     this.compressor = this.ctx.createDynamicsCompressor();
-    this.compressor.threshold.value = -10;
-    this.compressor.knee.value = 18;
-    this.compressor.ratio.value = 4;
+    this.compressor.threshold.value = -6;
+    this.compressor.knee.value = 24;
+    this.compressor.ratio.value = 3.5;
     this.compressor.attack.value = 0.005;
     this.compressor.release.value = 0.18;
 
     this.master = this.ctx.createGain();
-    this.master.gain.value = 1.38; // +50% к базовой громкости 0.92
+    this.master.gain.value = 0.88; // чистый запас по динамике без клиппинга и треска
     this.master.connect(this.compressor);
     this.compressor.connect(this.ctx.destination);
     this.dryGain = this.ctx.createGain();
@@ -479,7 +482,7 @@ class DarkAmbientAudio {
   toggle() {
     if (!this.ctx) { this.init(); return true; }
     this.enabled = !this.enabled;
-    if (this.enabled) { this.ctx.resume(); this.master.gain.setTargetAtTime(1.38, this.ctx.currentTime, 0.2); }
+    if (this.enabled) { this.ctx.resume(); this.master.gain.setTargetAtTime(0.88, this.ctx.currentTime, 0.2); }
     else { this.master.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.2); }
     return this.enabled;
   }
@@ -494,7 +497,7 @@ class DarkAmbientAudio {
     this.master.gain.cancelScheduledValues(now);
     this.master.gain.setValueAtTime(curr, now);
     this.master.gain.linearRampToValueAtTime(0.68, now + 0.1);
-    this.master.gain.linearRampToValueAtTime(this.enabled ? 1.38 : 0.0001, now + 2.5);
+    this.master.gain.linearRampToValueAtTime(this.enabled ? 0.88 : 0.0001, now + 2.5);
   }
   playHeartbeatPulse(intensity = 0.55) {
     if (!this.ctx || !this.enabled) return;
@@ -1164,10 +1167,10 @@ const roomTickFlags = {};
 
 const roomDarkAnchors = {};
 
-// Ищем 2 самых тёмных участка на самой картинке локации (проёмы, тёмные углы комнат, ниши)
+// Ищем ТОЛЬКО по-настоящему тёмные участки на самой картинке локации (тёмные углы, ниши, провалы за мебелью)
 function detectDarkSpotsForImageSource(img, roomIdx) {
   try {
-    const gw = 40, gh = 22;
+    const gw = 48, gh = 27;
     const c = document.createElement("canvas");
     c.width = gw;
     c.height = gh;
@@ -1183,8 +1186,8 @@ function detectDarkSpotsForImageSource(img, roomIdx) {
       luma[i] = 0.2126 * r + 0.7152 * gr + 0.0722 * b;
     }
 
-    // Оцениваем среднюю темноту области 5x5 (чтобы находить именно крупные тёмные зоны картинки, а не мелкие тени)
-    // Исключаем самые края рамки (отступ 2 ячейки), чтобы очаг был внутри интерьера комнаты
+    // Жёсткий порог: считаем место «тёмным» только если средняя яркость блока 5x5 <= 0.23
+    const MAX_DARK_LUMA = 0.23;
     const candidates = [];
     for (let y = 3; y < gh - 3; y++) {
       for (let x = 3; x < gw - 3; x++) {
@@ -1197,6 +1200,8 @@ function detectDarkSpotsForImageSource(img, roomIdx) {
           }
         }
         const avgLuma = sum / count;
+        if (avgLuma > MAX_DARK_LUMA) continue;
+
         const nx = (x + 0.5) / gw;
         const ny = (y + 0.5) / gh;
         candidates.push({ nx, ny, avgLuma, darkness: 1.0 - avgLuma });
@@ -1205,28 +1210,19 @@ function detectDarkSpotsForImageSource(img, roomIdx) {
 
     candidates.sort((a, b) => a.avgLuma - b.avgLuma);
 
-    // Берём максимум 2 самых тёмных места на расстоянии не ближе 0.36 друг от друга
+    // Выбираем до 2 самых глубоких по тьме точек на дистанции не ближе 0.38 друг от друга
     const chosen = [];
     for (let i = 0; i < candidates.length && chosen.length < 2; i++) {
       const cand = candidates[i];
-      const tooClose = chosen.some(ex => Math.hypot(ex.nx - cand.nx, ex.ny - cand.ny) < 0.36);
+      const tooClose = chosen.some(ex => Math.hypot(ex.nx - cand.nx, ex.ny - cand.ny) < 0.38);
       if (!tooClose) {
         chosen.push({
           id: chosen.length,
           nx: cand.nx,
           ny: cand.ny,
-          darkness: Math.max(0.25, cand.darkness)
+          darkness: Math.max(0.4, cand.darkness)
         });
       }
-    }
-
-    // Запасные точки из конфигурации комнаты, если картинка однотонная
-    const roomCfg = ROOMS[roomIdx];
-    while (chosen.length < 2) {
-      const sp = (roomCfg && roomCfg.shadowSpots && roomCfg.shadowSpots[chosen.length])
-        ? roomCfg.shadowSpots[chosen.length]
-        : { x: chosen.length === 0 ? 0.32 : 0.68, y: 0.52 };
-      chosen.push({ id: chosen.length, nx: sp.x, ny: sp.y, darkness: 0.7 });
     }
 
     roomDarkAnchors[roomIdx] = chosen;
@@ -1238,16 +1234,19 @@ function detectDarkSpotsForImageSource(img, roomIdx) {
 
 function applyDarkAnchorsToCornerShadows(roomIdx) {
   if (!shadowEntity || !shadowEntity.userData || !Array.isArray(shadowEntity.userData.corners)) return;
-  const roomCfg = ROOMS[roomIdx];
   const detected = roomDarkAnchors[roomIdx];
   shadowEntity.userData.corners.forEach((c, idx) => {
-    const fallbackSpot = (roomCfg && roomCfg.shadowSpots && roomCfg.shadowSpots[idx])
-      ? roomCfg.shadowSpots[idx]
-      : { x: idx === 0 ? 0.35 : 0.65, y: 0.52 };
-    const spot = (detected && detected[idx])
-      ? detected[idx]
-      : { id: idx, nx: fallbackSpot.x, ny: fallbackSpot.y, darkness: 0.75 };
-    c.anchor = spot;
+    if (detected && detected[idx]) {
+      c.anchor = detected[idx];
+      c.enabled = true;
+    } else {
+      // Если для этого слота нет по-настоящему тёмного угла на картинке — не рисуем тень на светлом месте!
+      c.anchor = null;
+      c.enabled = false;
+      c.growth = 0.0;
+      c.disperse = 1.0;
+      c.mesh.visible = false;
+    }
   });
 }
 
@@ -2277,7 +2276,7 @@ const PSYCHO_AFTERMATH_MS    = 3800;
 const psychoBgm = document.getElementById("psycho-bgm");
 let psychoAudioUnlocked = false;
 
-// Полностью рандомный движок для whispers1.ogg, whispers2.ogg, whispers3.ogg + какофония голосов + пасхалка poem.ogg в Taperoom
+// Стабилизированный Web Audio движок для whispers1..3.ogg (без треска и утечек узлов) + полный запуск poem.ogg в Taperoom
 const whisperStereoRig = {
   loadingStarted: false,
   buffers: [null, null, null],
@@ -2285,10 +2284,12 @@ const whisperStereoRig = {
   poemBuffer: null,
   poemLoading: false,
   poemPlaying: false,
-  poemNextCheckAt: performance.now() + 14000,
+  poemCompleted: false,
+  poemStartRequested: false,
+  poemActiveNode: null,
   nextWhisperAt: 0,
   lastPickedIdx: -1,
-  activeSources: []
+  activeNodes: []
 };
 
 function initWhisperStereoTracks() {
@@ -2321,15 +2322,29 @@ function initWhisperStereoTracks() {
       .then(arrBuf => audioEngine.ctx.decodeAudioData(arrBuf))
       .then(audioBuf => {
         whisperStereoRig.poemBuffer = audioBuf;
+        if (whisperStereoRig.poemStartRequested && !whisperStereoRig.poemPlaying && !whisperStereoRig.poemCompleted) {
+          startFullTaperoomPoem();
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        // Если файла poem.ogg нет или не декодировался — не блокируем psycho навсегда
+        whisperStereoRig.poemCompleted = true;
+      });
   }
+}
+
+function cleanupAudioChain(entry) {
+  if (!entry) return;
+  try { if (entry.src) entry.src.disconnect(); } catch (e) {}
+  try { if (entry.gain) entry.gain.disconnect(); } catch (e) {}
+  try { if (entry.panner) entry.panner.disconnect(); } catch (e) {}
+  try { if (entry.wet) entry.wet.disconnect(); } catch (e) {}
 }
 
 function playSingleRandomWhisperVoice(intensity = 0.85, forcedIdx = null, delaySec = 0) {
   if (!audioEngine.ctx || !audioEngine.enabled) return;
+  if (whisperStereoRig.activeNodes.length >= 3) return; // защита от перегрузки и треска
 
-  // Выбираем случайный трек из 3, стараясь не повторять подряд один и тот же
   let idx = forcedIdx;
   if (idx === null || idx < 0 || idx > 2) {
     const pool = [0, 1, 2].filter(i => i !== whisperStereoRig.lastPickedIdx);
@@ -2337,8 +2352,7 @@ function playSingleRandomWhisperVoice(intensity = 0.85, forcedIdx = null, delayS
   }
   whisperStereoRig.lastPickedIdx = idx;
 
-  // Случайная траектория в ушах: слева направо, справа налево или резкий скачок из стороны в сторону
-  const startPan = (Math.random() * 1.96) - 0.98;
+  const startPan = (Math.random() * 1.8) - 0.9;
   const endPan = -startPan * (0.65 + Math.random() * 0.35);
 
   const buf = whisperStereoRig.buffers[idx];
@@ -2349,35 +2363,39 @@ function playSingleRandomWhisperVoice(intensity = 0.85, forcedIdx = null, delayS
 
       const src = audioEngine.ctx.createBufferSource();
       src.buffer = buf;
-      // Лёгкая случайная девиация высоты голоса (0.93..1.07), чтобы голоса звучали по-разному
-      src.playbackRate.setValueAtTime(0.93 + Math.random() * 0.14, now);
+      src.playbackRate.setValueAtTime(0.95 + Math.random() * 0.10, now);
 
       const panner = audioEngine.ctx.createStereoPanner();
       panner.pan.setValueAtTime(startPan, now);
       panner.pan.linearRampToValueAtTime(endPan, now + dur);
 
       const gain = audioEngine.ctx.createGain();
-      const targetVol = Math.min(1.35, (0.48 + intensity * 0.78) * (0.8 + Math.random() * 0.35));
-      gain.gain.setValueAtTime(0.015, now);
-      gain.gain.linearRampToValueAtTime(targetVol, now + Math.min(0.4, dur * 0.2));
-      gain.gain.setValueAtTime(targetVol, Math.max(now + 0.45, now + dur - 0.35));
-      gain.gain.linearRampToValueAtTime(0.001, now + dur);
+      // Умеренная амплитуда без клиппинга при сложении голосов
+      const targetVol = Math.min(0.72, (0.34 + intensity * 0.38) * (0.85 + Math.random() * 0.25));
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(targetVol, now + Math.min(0.45, dur * 0.22));
+      gain.gain.setValueAtTime(targetVol, Math.max(now + 0.5, now + dur - 0.4));
+      gain.gain.linearRampToValueAtTime(0.0001, now + dur);
 
       src.connect(gain);
       gain.connect(panner);
       panner.connect(audioEngine.master || audioEngine.ctx.destination);
+
+      let wet = null;
       if (audioEngine.convolver) {
-        const wetSend = audioEngine.ctx.createGain();
-        wetSend.gain.value = 0.28 + Math.random() * 0.18;
-        panner.connect(wetSend);
-        wetSend.connect(audioEngine.convolver);
+        wet = audioEngine.ctx.createGain();
+        wet.gain.value = 0.24;
+        panner.connect(wet);
+        wet.connect(audioEngine.convolver);
       }
 
+      const entry = { src, gain, panner, wet };
       src.onended = () => {
-        const pos = whisperStereoRig.activeSources.indexOf(src);
-        if (pos !== -1) whisperStereoRig.activeSources.splice(pos, 1);
+        cleanupAudioChain(entry);
+        const pos = whisperStereoRig.activeNodes.indexOf(entry);
+        if (pos !== -1) whisperStereoRig.activeNodes.splice(pos, 1);
       };
-      whisperStereoRig.activeSources.push(src);
+      whisperStereoRig.activeNodes.push(entry);
       src.start(now);
       return;
     } catch (e) {}
@@ -2386,7 +2404,7 @@ function playSingleRandomWhisperVoice(intensity = 0.85, forcedIdx = null, delayS
   const fallbackEl = document.getElementById(`whisper-${idx + 1}`);
   if (fallbackEl) {
     fallbackEl.muted = false;
-    fallbackEl.volume = Math.min(1.0, 0.45 + intensity * 0.55);
+    fallbackEl.volume = Math.min(0.75, 0.35 + intensity * 0.38);
     try { fallbackEl.currentTime = 0; } catch (e) {}
     const p = fallbackEl.play();
     if (p && typeof p.catch === "function") {
@@ -2397,7 +2415,6 @@ function playSingleRandomWhisperVoice(intensity = 0.85, forcedIdx = null, delayS
   }
 }
 
-// Запускает либо 1 случайный голос, либо микс из 2–3 накладывающихся голосов (какофония в голове)
 function triggerPanningWhisper(intensity = 0.85, forceCacophony = false) {
   if (!audioEngine.ctx) audioEngine.init();
   if (!audioEngine.ctx || !audioEngine.enabled) return;
@@ -2406,99 +2423,104 @@ function triggerPanningWhisper(intensity = 0.85, forceCacophony = false) {
   }
   initWhisperStereoTracks();
 
-  const cacophonyChance = forceCacophony ? 1.0 : (0.35 + intensity * 0.45);
+  const cacophonyChance = forceCacophony ? 1.0 : (0.35 + intensity * 0.40);
   if (Math.random() < cacophonyChance) {
-    // Миксуем 2 или 3 разных трека whispers1..3.ogg со смещением по времени и разной панорамой
     const order = [0, 1, 2].sort(() => Math.random() - 0.5);
-    const voicesCount = (intensity > 0.72 || Math.random() < 0.45) ? 3 : 2;
-    for (let v = 0; v < voicesCount; v++) {
-      const staggerSec = v * (0.25 + Math.random() * 0.95);
-      playSingleRandomWhisperVoice(intensity * (v === 0 ? 1.0 : 0.82), order[v], staggerSec);
+    // Максимум 2 одновременных голоса, чтобы звук оставался чистым, объёмным и без перегруза
+    for (let v = 0; v < 2; v++) {
+      const staggerSec = v * (0.35 + Math.random() * 0.85);
+      playSingleRandomWhisperVoice(intensity * (v === 0 ? 0.95 : 0.78), order[v], staggerSec);
     }
   } else {
     playSingleRandomWhisperVoice(intensity, null, 0);
   }
 }
 
-// Пасхалка: случайное воспроизведение poem.ogg в комнате Taperoom (id === 0)
-function maybeTriggerTaperoomPoemEasterEgg(time) {
+// Полное воспроизведение poem.ogg в первой комнате (Taperoom) от начала до конца
+function startFullTaperoomPoem() {
   if (currentRoomIndex !== 0) return;
-  if (whisperStereoRig.poemPlaying || psychoState.active || transition.active) return;
-  const room0 = ROOMS[0];
-  if (room0 && room0.tapePlaying) return;
+  if (whisperStereoRig.poemCompleted || whisperStereoRig.poemPlaying) return;
   if (!audioEngine.enabled) return;
 
-  if (time < whisperStereoRig.poemNextCheckAt) return;
-  whisperStereoRig.poemNextCheckAt = time + 18000 + Math.floor(Math.random() * 22000);
-
-  // ~35% шанс при каждой проверке в Taperoom
-  if (Math.random() > 0.35) return;
-
   if (!audioEngine.ctx) audioEngine.init();
+  whisperStereoRig.poemStartRequested = true;
   initWhisperStereoTracks();
 
   if (whisperStereoRig.poemBuffer && audioEngine.ctx) {
     try {
+      if (audioEngine.ctx.state === "suspended") {
+        audioEngine.ctx.resume().catch(() => {});
+      }
       const now = audioEngine.ctx.currentTime;
       const dur = Math.max(2.0, whisperStereoRig.poemBuffer.duration);
+
       const src = audioEngine.ctx.createBufferSource();
       src.buffer = whisperStereoRig.poemBuffer;
 
       const panner = audioEngine.ctx.createStereoPanner();
-      panner.pan.setValueAtTime(-0.35, now);
-      panner.pan.linearRampToValueAtTime(0.35, now + dur);
+      panner.pan.setValueAtTime(-0.22, now);
+      panner.pan.linearRampToValueAtTime(0.22, now + dur);
 
       const gain = audioEngine.ctx.createGain();
-      gain.gain.setValueAtTime(0.02, now);
-      gain.gain.linearRampToValueAtTime(0.88, now + 0.8);
-      gain.gain.setValueAtTime(0.88, Math.max(now + 1.0, now + dur - 1.0));
-      gain.gain.linearRampToValueAtTime(0.001, now + dur);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.76, now + 0.9);
+      gain.gain.setValueAtTime(0.76, Math.max(now + 1.0, now + dur - 0.9));
+      gain.gain.linearRampToValueAtTime(0.0001, now + dur);
 
       src.connect(gain);
       gain.connect(panner);
       panner.connect(audioEngine.master || audioEngine.ctx.destination);
+
+      let wet = null;
       if (audioEngine.convolver) {
-        const wet = audioEngine.ctx.createGain();
-        wet.gain.value = 0.35;
+        wet = audioEngine.ctx.createGain();
+        wet.gain.value = 0.25;
         panner.connect(wet);
         wet.connect(audioEngine.convolver);
       }
 
+      const entry = { src, gain, panner, wet };
       whisperStereoRig.poemPlaying = true;
+      whisperStereoRig.poemActiveNode = entry;
+
       src.onended = () => {
+        cleanupAudioChain(entry);
         whisperStereoRig.poemPlaying = false;
-        const pos = whisperStereoRig.activeSources.indexOf(src);
-        if (pos !== -1) whisperStereoRig.activeSources.splice(pos, 1);
+        whisperStereoRig.poemActiveNode = null;
+        // Помечаем poem.ogg как прозвучавший полностью -> теперь psycho разрешён
+        whisperStereoRig.poemCompleted = true;
       };
-      whisperStereoRig.activeSources.push(src);
+
       src.start(now);
       return;
     } catch (e) {
       whisperStereoRig.poemPlaying = false;
     }
   }
-
-  const poemEl = document.getElementById("poem-easter-egg");
-  if (poemEl) {
-    poemEl.muted = false;
-    poemEl.volume = 0.78;
-    try { poemEl.currentTime = 0; } catch (e) {}
-    whisperStereoRig.poemPlaying = true;
-    poemEl.onended = () => { whisperStereoRig.poemPlaying = false; };
-    const p = poemEl.play();
-    if (p && typeof p.catch === "function") {
-      p.catch(() => { whisperStereoRig.poemPlaying = false; });
-    }
-  }
 }
 
-function stopAllPanningWhispers() {
-  whisperStereoRig.poemPlaying = false;
-  while (whisperStereoRig.activeSources.length > 0) {
-    const src = whisperStereoRig.activeSources.pop();
-    try { src.stop(); } catch (e) {}
+function maybeTriggerTaperoomPoemEasterEgg(time) {
+  if (currentRoomIndex !== 0) return;
+  if (whisperStereoRig.poemCompleted || whisperStereoRig.poemPlaying) return;
+  const introEl = document.getElementById("intro-screen");
+  if (introEl && !introEl.classList.contains("hidden")) return;
+  startFullTaperoomPoem();
+}
+
+function stopAllPanningWhispers(keepPoem = false) {
+  while (whisperStereoRig.activeNodes.length > 0) {
+    const entry = whisperStereoRig.activeNodes.pop();
+    try { entry.src.stop(); } catch (e) {}
+    cleanupAudioChain(entry);
   }
-  ["whisper-1", "whisper-2", "whisper-3", "poem-easter-egg"].forEach(id => {
+  if (!keepPoem && whisperStereoRig.poemActiveNode) {
+    try { whisperStereoRig.poemActiveNode.src.stop(); } catch (e) {}
+    cleanupAudioChain(whisperStereoRig.poemActiveNode);
+    whisperStereoRig.poemActiveNode = null;
+    whisperStereoRig.poemPlaying = false;
+  }
+  const ids = keepPoem ? ["whisper-1", "whisper-2", "whisper-3"] : ["whisper-1", "whisper-2", "whisper-3", "poem-easter-egg"];
+  ids.forEach(id => {
     const el = document.getElementById(id);
     if (el) {
       try { el.pause(); el.currentTime = 0; } catch (e) {}
@@ -2600,6 +2622,7 @@ function resetPsychoTimerForRoom(roomIdx) {
 
 function startPsychoMode(now = performance.now()) {
   if (psychoState.active) return;
+  if (currentRoomIndex === 0 && !whisperStereoRig.poemCompleted) return;
   const room = ROOMS[currentRoomIndex];
   if (!room) return;
 
@@ -2723,10 +2746,12 @@ function updatePsychoState(time, dt) {
     if (psychoState.stage === "calm") {
       psychoState.tensionLevel = Math.max(0, psychoState.tensionLevel - 0.04 * dt);
       if (time >= psychoState.stageEndsAt) {
-        // Случайный выбор:
-        // 48% — «обманка» (шёпот нарастает и резко обрывается в пустоту),
-        // 34% — настоящая нарастающая подводка шёпотов к psycho,
-        // 18% — внезапный почти мгновенный срыв в psycho!
+        const poemBlocksPsycho = (currentRoomIndex === 0) && !whisperStereoRig.poemCompleted;
+        if (poemBlocksPsycho) {
+          // Пока в первой комнате не дозвучал poem.ogg — psycho НЕ включается, но могут звучать шёпоты!
+          beginFakeoutWhisperStage(time);
+          return;
+        }
         const r = Math.random();
         if (r < 0.48) {
           beginFakeoutWhisperStage(time);
@@ -3236,6 +3261,7 @@ function animate(time) {
         hallucinationState.swappedToAlt = false;
         scheduleNextHallucination(currentRoomIndex);
         resetPsychoTimerForRoom(currentRoomIndex);
+  if (currentRoomIndex === 0) startFullTaperoomPoem();
         applyRoomTexture(currentRoomIndex, false);
         updateRoomHUD();
         syncTapeVideo();
@@ -3276,6 +3302,11 @@ function animate(time) {
 
     for (let i = 0; i < entData.corners.length; i++) {
       const c = entData.corners[i];
+      if (!room.is360EditorRoom && (!c.enabled || !c.anchor)) {
+        c.mesh.visible = false;
+        continue;
+      }
+      c.mesh.visible = true;
       const anc = c.anchor || DARK_POCKET_DEFAULTS[i];
 
       if (room && room.is360EditorRoom) {
@@ -3388,6 +3419,57 @@ function updateDiscoveryTicks(w, h) {
   if (!flags.portal && Math.hypot(pointer.x - portX, pointer.y - portY) < 100) { flags.portal = true; audioEngine.playTick(); }
 }
 
+/* ============================================================
+   КИНЕМАТОГРАФИЧЕСКОЕ ЗЕРНО (35MM FILM GRAIN)
+============================================================ */
+const filmGrainPatterns = [];
+let filmGrainPatternTick = 0;
+
+function ensureFilmGrainPatterns(ctx) {
+  if (filmGrainPatterns.length > 0) return;
+  const size = 160;
+  for (let p = 0; p < 4; p++) {
+    const c = document.createElement("canvas");
+    c.width = c.height = size;
+    const g = c.getContext("2d");
+    const img = g.createImageData(size, size);
+    const d = img.data;
+    for (let i = 0; i < size * size; i++) {
+      // Гауссоподобный шум плёночного зерна
+      const n = ((Math.random() + Math.random() + Math.random()) / 3 - 0.5) * 255;
+      const val = n > 0 ? 235 : 12;
+      const alpha = Math.min(255, Math.abs(n) * 0.42);
+      const idx = i * 4;
+      d[idx] = val;
+      d[idx + 1] = val;
+      d[idx + 2] = val;
+      d[idx + 3] = alpha;
+    }
+    g.putImageData(img, 0, 0);
+    const pat = ctx.createPattern(c, "repeat");
+    if (pat) filmGrainPatterns.push(pat);
+  }
+}
+
+function drawCinematicFilmGrain(ctx, w, h, time) {
+  ensureFilmGrainPatterns(ctx);
+  if (filmGrainPatterns.length === 0) return;
+
+  filmGrainPatternTick = (filmGrainPatternTick + 1) % filmGrainPatterns.length;
+  const pat = filmGrainPatterns[filmGrainPatternTick];
+
+  ctx.save();
+  // В режиме psycho или высокой тревоги зерно становится чуть плотнее и жёстче
+  ctx.globalAlpha = psychoState.active ? 0.24 : (panicState.active ? 0.18 : 0.125);
+  const ox = Math.floor(Math.random() * 160);
+  const oy = Math.floor(Math.random() * 160);
+  ctx.translate(-ox, -oy);
+  ctx.fillStyle = pat;
+  ctx.fillRect(0, 0, w + 160, h + 160);
+  ctx.restore();
+}
+
+
 function render2DOverlay(w, h, room, blackFade, time, dt) {
   fxCtx.clearRect(0, 0, w, h);
   const t = getOverlayTransform(w, h);
@@ -3473,6 +3555,7 @@ function render2DOverlay(w, h, room, blackFade, time, dt) {
     const sUv = flashlightSpriteRad || Math.min(w, h) * FLASHLIGHT_RATIO;
     drawUVHiddenMarkings(fxCtx, w, h, pointer.x, pointer.y, sUv, time);
   }
+  drawCinematicFilmGrain(fxCtx, w, h, time);
   if (blackFade > 0.01) {
     fxCtx.fillStyle = `rgba(1, 2, 1, ${blackFade})`;
     fxCtx.fillRect(0, 0, w, h);
@@ -3753,10 +3836,11 @@ function spawnShadowEntity(force = false) {
   if (!shadowEntity || !shadowEntity.userData || !Array.isArray(shadowEntity.userData.corners)) return;
   const corners = shadowEntity.userData.corners;
   corners.forEach(c => {
+    if (!c.enabled || !c.anchor) return;
     if (force || Math.random() < 0.7) {
-      c.growth = Math.max(c.growth, force ? 0.62 : 0.36);
+      c.growth = Math.max(c.growth, force ? 0.65 : 0.38);
       c.disperse = 0.0;
-      c.uniforms.uSeed.value = (c.anchor ? c.anchor.id : 0) * 31.4 + Math.random() * 15.0;
+      c.uniforms.uSeed.value = c.anchor.id * 31.4 + Math.random() * 15.0;
     }
   });
   if (audioEngine.enabled) audioEngine.playSubterraneanRumble();
@@ -4405,7 +4489,7 @@ function handleTabBlurAudio(hidden) {
     const resumeAudio = () => {
       if (!audioEngine.ctx || !audioEngine.master) return;
       const t = audioEngine.ctx.currentTime;
-      const targetGain = audioEngine.enabled ? (introProceduralMixActive ? 0.42 : 1.38) : 0.0001;
+      const targetGain = audioEngine.enabled ? (introProceduralMixActive ? 0.38 : 0.88) : 0.0001;
       audioEngine.master.gain.cancelScheduledValues(t);
       audioEngine.master.gain.setValueAtTime(0.0001, t);
       audioEngine.master.gain.setTargetAtTime(targetGain, t + 0.05, 0.12);
