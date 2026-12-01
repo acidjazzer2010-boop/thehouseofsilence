@@ -9,8 +9,6 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-
-<!-- Прелоадер с preloader.mp4: загружает ассеты, затем выходит на название игры -->
 <div id="preloader-screen" aria-label="Загрузка ресурсов">
   <video id="preloader-video" src="preloader.mp4" autoplay playsinline loop preload="auto"></video>
   <div id="preloader-scrim" aria-hidden="true"></div>
@@ -25,32 +23,29 @@
     </div>
   </div>
 </div>
-
 <canvas id="gl-canvas" aria-label="Сцена"></canvas>
 <img id="gif-room-layer" alt="" aria-hidden="true">
-
 <div id="tape-video-wrap" aria-hidden="true">
   <video id="tape-video" src="tape.mp4" playsinline preload="auto"></video>
 </div>
-
 <div id="chamber-cutscene-wrap" aria-hidden="true">
   <video id="chamber-cutscene-video" src="Chamber_cutscene.mp4" playsinline preload="auto"></video>
 </div>
-
 <canvas id="fx-canvas" aria-hidden="true"></canvas>
 <canvas id="corner-fog-canvas" aria-hidden="true"></canvas>
 <div class="vignette-overlay" aria-hidden="true"></div>
-
 <audio id="intro-bgm" loop preload="metadata">
   <source src="Abandoned%20Victims.ogg" type="audio/ogg">
   <source src="Abandoned%20Victims.mp3" type="audio/mpeg">
 </audio>
-
 <audio id="psycho-bgm" loop preload="auto">
   <source src="psycho.ogg" type="audio/ogg">
   <source src="psycho.mp3" type="audio/mpeg">
 </audio>
-
+<audio id="whisper-1" preload="auto" src="whispers1.ogg"></audio>
+<audio id="whisper-2" preload="auto" src="whispers2.ogg"></audio>
+<audio id="whisper-3" preload="auto" src="whispers3.ogg"></audio>
+<audio id="poem-easter-egg" preload="auto" src="poem.ogg"></audio>
 <div id="intro-screen" class="hidden">
   <img id="intro-title-img" src="title.jpg" alt="Особняк // Безмолвие">
   <canvas id="intro-fog-canvas" aria-hidden="true"></canvas>
@@ -61,7 +56,6 @@
     </div>
   </div>
 </div>
-
 <header class="top-hud">
   <div>
     <div class="brand-title">ОСОБНЯК // БЕЗМОЛВИЕ</div>
@@ -70,12 +64,11 @@
   <div class="hud-controls">
     <button class="hud-btn active" id="btn-toggle-flashlight" aria-pressed="true">ФОНАРЬ [F]: ВКЛ</button>
     <button class="hud-btn" id="btn-toggle-freemode" aria-pressed="false">РЕЖИМ: КВЕСТ</button>
+    <button class="hud-btn" id="btn-toggle-items" aria-pressed="false">ПРЕДМЕТЫ [I] <span id="items-hud-count">0</span></button>
     <button class="hud-btn" id="btn-toggle-sound" aria-pressed="false">ЗВУК: ВЫКЛ</button>
   </div>
 </header>
-
 <nav class="depth-nav" id="depth-nav" aria-label="Навигация по комнатам"></nav>
-
 <footer class="bottom-hud">
   <div class="room-dossier">
     <div class="dossier-header">
@@ -99,7 +92,6 @@
     </div>
   </div>
 </footer>
-
 <div class="modal-backdrop" id="puzzle-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
   <div class="modal-card">
     <button class="modal-close" id="btn-close-puzzle" aria-label="Закрыть">✕</button>
@@ -110,7 +102,6 @@
     <div class="puzzle-feedback" id="modal-feedback">Осмотрите поверхности комнаты лучом фонаря.</div>
   </div>
 </div>
-
 <div class="modal-backdrop" id="final-modal" role="dialog" aria-modal="true" aria-labelledby="final-title">
   <div class="modal-card" style="max-width:620px;">
     <div class="modal-tag" id="final-ending-tag">АРХИВ ЗАКРЫТ // ВЫБОР ИСХОДА</div>
@@ -118,34 +109,53 @@
     <p class="modal-body" id="final-summary-note">
       Вы собрали нити воспоминаний, скрытых записей и сырых коридоров подвала. Выберите, как завершить этот цикл — или откройте все три исхода.
     </p>
-
     <div id="ending-selector-row" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:14px;">
       <button class="hud-btn" id="btn-ending-loop" type="button">I. ПЕТЛЯ ВИНЫ</button>
       <button class="hud-btn" id="btn-ending-archive" type="button">II. АРХИВ / ЭКСПОНАТ</button>
       <button class="hud-btn" id="btn-ending-break" type="button">III. ПРОБУЖДЕНИЕ</button>
     </div>
-
     <div class="puzzle-interactive" id="ending-story-box" style="margin-bottom:12px;">
       <div id="ending-subtitle" style="font-size:11px; letter-spacing:2px; color:var(--amber-glow); margin-bottom:8px;"></div>
       <p id="ending-narrative" style="font-size:12px; line-height:1.65; color:#c8cfc4;"></p>
     </div>
-
     <div class="puzzle-feedback" id="endings-unlocked-status" style="margin-bottom:14px;">Открыто концовок: 0 / 3</div>
-
     <div style="display:flex; gap:8px; margin-top:12px;">
       <button class="btn" id="btn-reset-progress">СБРОСИТЬ ПРОГРЕСС</button>
       <button class="btn btn-primary" id="btn-close-final" style="flex:1">ЗАКРЫТЬ</button>
     </div>
   </div>
 </div>
-
+<div id="room-items-layer" aria-label="Предметы в комнате"></div>
+<div id="item-toast" role="status" aria-live="polite"></div>
+<div class="item-inspect-backdrop" id="item-inspect-modal" role="dialog" aria-modal="true" aria-labelledby="item-inspect-title">
+  <div class="item-inspect-stage">
+    <div class="item-inspect-tag" id="item-inspect-tag">ОСМОТР ПРЕДМЕТА</div>
+    <div class="item-inspect-visual">
+      <div class="item-inspect-glow"></div>
+      <img id="item-inspect-img" alt="">
+    </div>
+    <div class="item-inspect-panel">
+      <h3 class="item-inspect-title" id="item-inspect-title"></h3>
+      <p class="item-inspect-desc" id="item-inspect-desc"></p>
+      <div class="item-inspect-actions">
+        <button class="btn" id="btn-item-inspect-close">ЗАКРЫТЬ</button>
+        <button class="btn btn-primary" id="btn-item-inspect-take">ЗАБРАТЬ В ПРЕДМЕТЫ</button>
+      </div>
+    </div>
+  </div>
+</div>
+<section id="items-carousel-overlay" aria-label="Карусель предметов">
+  <div class="items-carousel-topbar">
+    <span id="items-carousel-counter">0 / 0</span>
+    <button class="hud-btn" id="btn-close-items-carousel" style="padding:4px 10px; font-size:10px;">✕</button>
+  </div>
+  <div id="items-carousel-content" style="width:100%; display:flex; flex-direction:column; align-items:center;"></div>
+</section>
 <div id="fatal-overlay" role="alert">
   <div>Контекст WebGL потерян.<br>Пожалуйста, перезагрузите страницу.</div>
 </div>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-
 <script defer src="game.js"></script>
 </body>
 </html>
