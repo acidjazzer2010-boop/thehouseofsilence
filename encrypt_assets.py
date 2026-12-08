@@ -1,6 +1,5 @@
 import os
 import json
-import base64
 import hashlib
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -26,7 +25,7 @@ def encrypt_file(src_path: Path, dst_path: Path, aesgcm: AESGCM):
     dst_path.parent.mkdir(parents=True, exist_ok=True)
     dst_path.write_bytes(nonce + ct)
 
-def build_encrypted_bundle(root_dir=".", out_dir="encrypted_build"):
+def build_encrypted_bundle(root_dir=".", out_dir="dist_encrypted"):
     root = Path(root_dir).resolve()
     out = Path(out_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)

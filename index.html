@@ -6,11 +6,11 @@
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self';">
 <title>ОСОБНЯК // БЕЗМОЛВИЕ</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="src/styles.css">
 </head>
 <body>
 <div id="preloader-screen" aria-label="Загрузка ресурсов">
-  <video id="preloader-video" src="preloader.mp4" autoplay playsinline loop preload="auto"></video>
+  <video id="preloader-video" src="assets/video/preloader.mp4" autoplay playsinline loop preload="auto"></video>
   <div id="preloader-scrim" aria-hidden="true"></div>
   <div id="preloader-ui">
     <div id="preloader-title">ЗАГРУЗКА АРХИВА // ОСОБНЯК</div>
@@ -26,28 +26,28 @@
 <canvas id="gl-canvas" aria-label="Сцена"></canvas>
 <img id="gif-room-layer" alt="" aria-hidden="true">
 <div id="tape-video-wrap" aria-hidden="true">
-  <video id="tape-video" src="tape.mp4" playsinline preload="auto"></video>
+  <video id="tape-video" src="assets/video/tape.mp4" playsinline preload="auto"></video>
 </div>
 <div id="chamber-cutscene-wrap" aria-hidden="true">
-  <video id="chamber-cutscene-video" src="Chamber_cutscene.mp4" playsinline preload="auto"></video>
+  <video id="chamber-cutscene-video" src="assets/video/Chamber_cutscene.mp4" playsinline preload="auto"></video>
 </div>
 <canvas id="fx-canvas" aria-hidden="true"></canvas>
 <canvas id="corner-fog-canvas" aria-hidden="true"></canvas>
 <div class="vignette-overlay" aria-hidden="true"></div>
 <audio id="intro-bgm" loop preload="metadata">
-  <source src="Abandoned%20Victims.ogg" type="audio/ogg">
-  <source src="Abandoned%20Victims.mp3" type="audio/mpeg">
+  <source src="assets/audio/Abandoned%20Victims.ogg" type="audio/ogg">
+  <source src="assets/audio/Abandoned%20Victims.mp3" type="audio/mpeg">
 </audio>
 <audio id="psycho-bgm" loop preload="auto">
-  <source src="psycho.ogg" type="audio/ogg">
-  <source src="psycho.mp3" type="audio/mpeg">
+  <source src="assets/audio/psycho.ogg" type="audio/ogg">
+  <source src="assets/audio/psycho.mp3" type="audio/mpeg">
 </audio>
-<audio id="whisper-1" preload="auto" src="whispers1.ogg"></audio>
-<audio id="whisper-2" preload="auto" src="whispers2.ogg"></audio>
-<audio id="whisper-3" preload="auto" src="whispers3.ogg"></audio>
-<audio id="poem-easter-egg" preload="auto" src="poem.ogg"></audio>
+<audio id="whisper-1" preload="auto" src="assets/audio/whispers1.ogg"></audio>
+<audio id="whisper-2" preload="auto" src="assets/audio/whispers2.ogg"></audio>
+<audio id="whisper-3" preload="auto" src="assets/audio/whispers3.ogg"></audio>
+<audio id="poem-easter-egg" preload="auto" src="assets/audio/poem.ogg"></audio>
 <div id="intro-screen" class="hidden">
-  <img id="intro-title-img" src="title.jpg" alt="Особняк // Безмолвие">
+  <img id="intro-title-img" src="assets/images/title.jpg" alt="Особняк // Безмолвие">
   <canvas id="intro-fog-canvas" aria-hidden="true"></canvas>
   <div id="intro-scrim" aria-hidden="true"></div>
   <div class="intro-footer-panel">
@@ -156,6 +156,6 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script defer src="game.js"></script>
+<script defer src="src/game.js"></script>
 </body>
 </html>
